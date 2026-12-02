@@ -85,7 +85,7 @@ impl<const N: usize> LedFrame<N> {
             output[offset + 3] = pixel.red;
             offset += 4;
         }
-        let end_bytes = (N + 15) / 16;
+        let end_bytes = 4;
         output[offset..offset + end_bytes].fill(0xFF);
         Ok(required)
     }
