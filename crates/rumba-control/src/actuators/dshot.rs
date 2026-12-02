@@ -131,7 +131,7 @@ mod tests {
     }
     #[test]
     fn waveform_uses_configured_timer_ticks_and_msb_first_bits() {
-        let packet = DshotPacket::new(48, false).unwrap();
+        let packet = DshotPacket::new(1024, false).unwrap();
         let waveform = DshotWaveform::from_packet(packet, DshotRate::Dshot600, 150_000_000).unwrap();
         assert_eq!(waveform.period_ticks, 250);
         assert!(waveform.high_ticks[0] < waveform.high_ticks[1]);
