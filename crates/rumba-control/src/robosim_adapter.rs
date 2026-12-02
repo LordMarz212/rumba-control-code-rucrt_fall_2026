@@ -4,7 +4,7 @@
 //! [`RobosimHardware`]. State estimation, phase, and motor control remain in
 //! robosim; this module only transfers the operator and diagnostics.
 
-use control_core::{Config, Controller, Input, Operator, Output, State};
+use control_core::{Config, Controller, Fault, Input, Operator, Output, State};
 
 use crate::firmware::RobotControlPort;
 use crate::robot_interface::{RobotFeedback, RobotOperator, RobotState};
@@ -12,13 +12,27 @@ use crate::robot_interface::{RobotFeedback, RobotOperator, RobotState};
 pub trait RobosimHardware {
     type Error;
 
-    /// Return fresh timestamped measurements. The adapter fills `now_us` and
-    /// the operator command before calling the controller.
-    fn measurements(&mut self, logical_us: u64) -> Result<Input, Self::Error>;
+    /// Return the latest measurements without aborting the control tick.
+    ///
+    /// If a sensor read fails, return an `Input` with the affected
+    /// `Measurement.valid` fields false and set `transport_ok = false` for a
+    /// bus/transport failure. Keep this operation bounded and non-blocking.
+    /// The controller must still run so it can produce a safe motor output.
+    fn measurements(&mut self, logical_us: u64) -> Input;
+
     /// Schedule both motor outputs for `output.apply_at_us`.
+    /// This is the critical hardware operation: failure is propagated to the
+    /// caller, and the board watchdog must force safe outputs if scheduling
+    /// fails or the control loop stops running.
     fn schedule_escs(&mut self, output: Output) -> Result<(), Self::Error>;
-    fn heading_indicator(&mut self, on: bool) -> Result<(), Self::Error>;
-    fn debug_output(&mut self, output: Output) -> Result<(), Self::Error>;
+
+    /// Non-critical indicator output. Implementations should be bounded and
+    /// must not prevent the next control tick.
+    fn heading_indicator(&mut self, on: bool);
+
+    /// Non-critical diagnostics output. Implementations should be bounded,
+    /// non-blocking, and must not prevent the next control tick.
+    fn debug_output(&mut self, output: Output);
 }
 
 pub struct RobosimControlPort<H> {
@@ -45,7 +59,10 @@ impl<H: RobosimHardware> RobotControlPort for RobosimControlPort<H> {
     type Error = H::Error;
 
     fn update(&mut self, command: RobotOperator) -> Result<RobotFeedback, Self::Error> {
-        let mut input = self.hardware.measurements(command.timestamp_us)?;
+        // Sensor transport errors are represented in Input rather than
+        // returning early. This guarantees that robosim still evaluates the
+        // fault and schedules its safe motor output for this control tick.
+        let mut input = self.hardware.measurements(command.timestamp_us);
         input.now_us = command.timestamp_us;
         input.operator = Operator {
             timestamp_us: command.timestamp_us,
@@ -61,9 +78,13 @@ impl<H: RobosimHardware> RobotControlPort for RobosimControlPort<H> {
         };
         let output = self.controller.update(input);
         self.hardware.schedule_escs(output)?;
-        self.hardware.heading_indicator(output.indicator)?;
-        self.hardware.debug_output(output)?;
         self.latest_output = output;
+
+        // Indicator and debug output are deliberately non-critical; their
+        // failure must not interrupt the motor-control loop.
+        self.hardware.heading_indicator(output.indicator);
+        self.hardware.debug_output(output);
+
         Ok(RobotFeedback {
             state: map_state(output.state),
             spin_rpm: control_core::rad_s_to_rpm(output.diagnostics.spin_rad_s),
@@ -89,3 +110,58 @@ fn map_state(state: State) -> RobotState {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Default)]
+    struct FakeHardware {
+        scheduled: Option<Output>,
+        indicator: bool,
+    }
+
+    impl RobosimHardware for FakeHardware {
+        type Error = ();
+
+        fn measurements(&mut self, _logical_us: u64) -> Input {
+            // Simulate a failed sensor/transport read. The controller must
+            // still run and schedule its safe output rather than returning
+            // early with the previous ESC command left active.
+            Input {
+                transport_ok: false,
+                ..Input::default()
+            }
+        }
+
+        fn schedule_escs(&mut self, output: Output) -> Result<(), Self::Error> {
+            self.scheduled = Some(output);
+            Ok(())
+        }
+
+        fn heading_indicator(&mut self, on: bool) {
+            self.indicator = on;
+        }
+
+        fn debug_output(&mut self, _output: Output) {}
+    }
+
+    #[test]
+    fn sensor_transport_failure_still_schedules_safe_controller_output() {
+        let hardware = FakeHardware::default();
+        let mut port = RobosimControlPort::new(hardware, Config::default()).unwrap();
+        let command = RobotOperator {
+            timestamp_us: 10_000,
+            enable: true,
+            target_rpm: 1500.0,
+            ..RobotOperator::disarmed(10_000)
+        };
+
+        let feedback = port.update(command).unwrap();
+        let output = port.latest_output();
+
+        assert_eq!(feedback.state, RobotState::Fault);
+        assert_eq!(output.diagnostics.fault, Fault::Transport);
+        assert_eq!(output.motors, [0.0, 0.0]);
+        assert_eq!(port.hardware.scheduled, Some(output));
+    }
+}
