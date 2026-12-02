@@ -37,6 +37,11 @@ robosim phase estimate + latched virtual front -> LedFaces -> SK9822 frames
 - **LEDs:** phase-to-virtual-front mapping, persistent directional marker layered above optional artwork, independent calibration for both faces, and SK9822 byte framing.
 - **Sensor helpers:** TFmini-S UART parser, bus-agnostic H3LIS331DL initialization/burst-read driver, 1 kHz / ±400 g register and sample conversion, configurable body-axis transforms, and battery-divider ADC scaling.
 - **Actuator helper:** DShot packet encoder/rate definitions, timer-tick waveform generation, and configurable signed-throttle mapping for a confirmed reversible/3D-mode ESC; board-specific timer/DMA scheduling and Drive/Coast/Brake/Disarm policy remain to be implemented.
+- **Build profile:** centralized 1 kHz loop, 115200-baud UARTs, 100 ms receiver timeout, 3000 RPM target, DShot600 candidate, 60 LEDs per face, and candidate Teensy pin plan. See `docs/ASSUMPTIONS.md`.
+
+## Default profile and assumptions
+
+We use documented defaults and sensible placeholders to keep software moving. They are centralized in `crates/rumba-control/src/profile.rs` and `firmware/teensy4/src/pin_plan.rs`; their confidence and safety status are in `docs/ASSUMPTIONS.md`. Placeholder values are valid for compilation, host testing, and non-powered bring-up. They do not authorize ESC arming.
 
 ## Driver mapping
 
