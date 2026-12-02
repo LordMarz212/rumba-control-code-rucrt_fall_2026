@@ -10,7 +10,10 @@
 use super::ReceiverFrame;
 use crate::driver::MAX_CHANNELS;
 
-pub const IBUS_BAUD: u32 = 115_200;\npub const IBUS_DATA_BITS: u8 = 8;\npub const IBUS_STOP_BITS: u8 = 1;\npub const IBUS_FRAME_LEN: usize = 32;
+pub const IBUS_BAUD: u32 = 115_200;
+pub const IBUS_DATA_BITS: u8 = 8;
+pub const IBUS_STOP_BITS: u8 = 1;
+pub const IBUS_FRAME_LEN: usize = 32;
 pub const IBUS_CHANNELS: usize = 14;
 const IBUS_LENGTH: u8 = 0x20;
 const IBUS_COMMAND: u8 = 0x40;
