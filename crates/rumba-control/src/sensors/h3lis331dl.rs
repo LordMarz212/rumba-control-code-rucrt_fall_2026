@@ -17,7 +17,7 @@ pub const CTRL_REG1_1KHZ_XYZ: u8 = 0b0011_1111;
 pub const CTRL_REG4_BDU_400G: u8 = 0b1011_0000;
 /// Typical ±400 g sensitivity: 195 mg per 12-bit output digit.
 pub const SENSITIVITY_MG_PER_DIGIT_400G: f32 = 195.0;
-pub const STANDARD_GRAVITY_M_S2: f32 = 9.80665;
+pub const STANDARD_GRAVITY_M_S2: f32 = 9.80665;\npub const SETTLE_TIME_US_1KHZ: u32 = 2_000;
 
 /// Signed axis permutation from the sensor's native axes into robot-body axes.
 /// Each sensor axis maps to exactly one body axis; signs must be +1 or -1.
@@ -96,4 +96,45 @@ mod tests {
         assert!((sample.m_s2[0] - 6.0 * one_digit).abs() < 1e-6);
         assert!((sample.m_s2[1] + 6.0 * one_digit).abs() < 1e-6);
     }
+}
+
+
+/// Minimal register bus contract implemented by a Teensy SPI or I²C adapter.
+pub trait RegisterBus {
+    type Error;
+    /// Read consecutive registers. Set bit 7 of first_register for auto-increment.
+    fn read_registers(&mut self, first_register: u8, output: &mut [u8]) -> Result<(), Self::Error>;
+    fn write_register(&mut self, register: u8, value: u8) -> Result<(), Self::Error>;
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum DriverError<E> {
+    Bus(E),
+    UnexpectedDeviceId(u8),
+}
+
+/// H3LIS331DL driver core, independent of the concrete SPI/I²C implementation.
+pub struct H3lis331dl<B> { bus: B }
+
+impl<B: RegisterBus> H3lis331dl<B> {
+    pub const fn new(bus: B) -> Self { Self { bus } }
+
+    pub fn initialize(&mut self) -> Result<(), DriverError<B::Error>> {
+        let mut id = [0u8; 1];
+        self.bus.read_registers(WHO_AM_I, &mut id).map_err(DriverError::Bus)?;
+        if id[0] != WHO_AM_I_VALUE { return Err(DriverError::UnexpectedDeviceId(id[0])); }
+        for (register, value) in configuration_writes() {
+            self.bus.write_register(register, value).map_err(DriverError::Bus)?;
+        }
+        Ok(())
+    }
+
+    /// Read all axes in one burst; caller timestamps acquisition immediately around this call.
+    pub fn read_sample(&mut self) -> Result<AccelSample, DriverError<B::Error>> {
+        let mut bytes = [0u8; 6];
+        self.bus.read_registers(OUT_X_L | AUTO_INCREMENT, &mut bytes).map_err(DriverError::Bus)?;
+        Ok(decode_sample(bytes))
+    }
+
+    pub fn into_inner(self) -> B { self.bus }
 }
