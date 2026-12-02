@@ -72,7 +72,7 @@ Do not power the strip from a Teensy GPIO. Join signal grounds and use suitable 
 
 ## What remains for a flashable Teensy firmware
 
-The repository is still a portable library, not a complete flashable Teensy 4.0 application. Remaining engineering work:
+The repository now has an initial Teensy 4.0 RTIC/BSP application shell and CI checks for the board target. The shell only boots a heartbeat task and constructs the portable Rumba control layer; it intentionally does not command motors. Remaining engineering work:
 
 1. Add a Teensy 4.0 board crate/HAL and startup/linker configuration.
 2. Configure iBUS UART, TFmini-S UART, accelerometer SPI/I²C, SK9822 SPI/DMA, ESC timer/DMA outputs, ADC, and watchdog.
