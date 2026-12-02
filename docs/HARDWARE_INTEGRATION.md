@@ -37,7 +37,9 @@ Configure the receiver so RF loss produces enable OFF and throttle minimum if su
 The portable module now provides:
 - 1 kHz normal-mode / XYZ-enable register value;
 - block-data-update and ±400 g register value;
+- a bus-agnostic initialization and six-byte burst-read driver core for SPI or I²C adapters;
 - conversion of the sensor's signed, left-justified 12-bit output to m/s²;
+- configurable signed axis permutation into robot-body coordinates;
 - WHO_AM_I register and expected device ID.
 
 The chip supports SPI and I²C, ±100/±200/±400 g, and up to 1 kHz output data rate. The exact bus, pin assignments, chip-select/address, sample-ready strategy, and mounting orientation remain board facts. The board driver must timestamp each acquisition, detect overwritten/missed samples, and rotate the two sensors' native axes into robosim's expected body frame. The two accelerometers must be sampled close enough in time for the controller's paired-acceleration calculation.
@@ -58,7 +60,7 @@ On any sensor read/transport failure, the board adapter must still return an `In
 
 ## ESC / motor output
 
-The portable DShot module now encodes standard 16-bit packets with normal CRC and offers an inverted-CRC constructor for bidirectional DShot. It also has a configurable signed-throttle mapper for an ESC confirmed to be in AM32 3D/reversible mode. Rumba's robosim controller emits signed motor duties, so reversible forward/neutral/reverse behavior is essential; do not use the mapper until the ESC's neutral/deadband/endpoints are verified. The module describes DShot150/300/600/1200 rates but does not generate a timed waveform or handle Drive/Coast/Brake/Disarm mode policy.
+The portable DShot module now encodes standard 16-bit packets with normal CRC and offers an inverted-CRC constructor for bidirectional DShot. It also converts packets into timer high-time ticks for a supplied timer clock and has a configurable signed-throttle mapper for an ESC confirmed to be in AM32 3D/reversible mode. Rumba's robosim controller emits signed motor duties, so reversible forward/neutral/reverse behavior is essential; do not use the mapper until the ESC's neutral/deadband/endpoints are verified. The module describes DShot150/300/600/1200 rates but does not generate a timed waveform or handle Drive/Coast/Brake/Disarm mode policy.
 
 Holybro documents DShot1200 and PWM support for the **Tekko32 F4 45A single ESC**. The separate Tekko32 F4 4-in-1 products have different models/specifications. The robosim BOM's short name is not enough to prove which physical unit is installed.
 
@@ -72,7 +74,7 @@ Do not power the strip from a Teensy GPIO. Join signal grounds and use suitable 
 
 ## What remains for a flashable Teensy firmware
 
-The repository now has an initial Teensy 4.0 RTIC/BSP application shell and CI checks for the board target. The shell only boots a heartbeat task and constructs the portable Rumba control layer; it intentionally does not command motors. Remaining engineering work:
+The repository now has an initial Teensy 4.0 RTIC/BSP application shell and CI builds the board-target application. The shell only boots a heartbeat task and constructs the portable Rumba control layer; it intentionally does not command motors. Remaining engineering work:
 
 1. Add a Teensy 4.0 board crate/HAL and startup/linker configuration.
 2. Configure iBUS UART, TFmini-S UART, accelerometer SPI/I²C, SK9822 SPI/DMA, ESC timer/DMA outputs, ADC, and watchdog.
