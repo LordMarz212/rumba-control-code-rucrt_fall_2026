@@ -9,6 +9,35 @@ use control_core::{Config, Controller, Fault, Input, Operator, Output, State};
 use crate::firmware::RobotControlPort;
 use crate::robot_interface::{RobotFeedback, RobotOperator, RobotState};
 
+/// Reproduce the `controllers/rumba.ron` profile from the pinned robosim
+/// source revision. These are simulation-profile values, not hardware-validated
+/// calibration; remeasure timing and validate the translation limit before
+/// powered operation.
+pub fn rumba_profile_config() -> Config {
+    Config {
+        target_rpm: 3000.0,
+        max_rpm: 3000.0,
+        kp: 0.003,
+        ki: 0.002,
+        feedforward_per_rad_s: 0.002,
+        max_output: 0.95,
+        translation_limit: 0.008,
+        accel_radius_m: 0.02,
+        gyro_enabled: false,
+        tof: Some(control_core::tof::TofConfig {
+            arena_half_m: [3.0, 3.0],
+            mount_m: [0.02, 0.0],
+            mount_angle_rad: 0.785398163,
+            ..control_core::tof::TofConfig::default()
+        }),
+        filter_tau_s: 0.001,
+        actuation_delay_s: 0.00335,
+        phase_uncertainty_rate: 0.015,
+        phase_limit_rad: 0.5,
+        ..Config::default()
+    }
+}
+
 pub trait RobosimHardware {
     type Error;
 
@@ -143,6 +172,18 @@ mod tests {
         }
 
         fn debug_output(&mut self, _output: Output) {}
+    }
+
+    #[test]
+    fn rumba_profile_matches_the_pinned_simulation_profile() {
+        let config = rumba_profile_config();
+        assert_eq!(config.target_rpm, 3000.0);
+        assert_eq!(config.max_rpm, 3000.0);
+        assert!(!config.gyro_enabled);
+        let tof = config.tof.expect("Rumba profile enables ToF");
+        assert_eq!(tof.mount_m, [0.02, 0.0]);
+        assert!((tof.mount_angle_rad - 0.785398163).abs() < 1e-6);
+        assert_eq!(config.actuation_delay_s, 0.00335);
     }
 
     #[test]
