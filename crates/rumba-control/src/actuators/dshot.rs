@@ -50,6 +50,30 @@ impl ReversibleDshotConfig {
     }
 }
 
+/// Timer compare values for one MSB-first DShot packet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DshotWaveform {
+    pub period_ticks: u32,
+    pub high_ticks: [u32; 16],
+}
+
+impl DshotWaveform {
+    /// Convert a packet into timer high-time values for a known timer clock.
+    /// The hardware layer feeds high_ticks to a timer/DMA channel and uses
+    /// period_ticks as the repeating bit period.
+    pub fn from_packet(packet: DshotPacket, rate: DshotRate, timer_hz: u32) -> Option<Self> {
+        let bitrate = rate.bit_rate();
+        if timer_hz == 0 || timer_hz < bitrate { return None; }
+        let period_ticks = (timer_hz + bitrate / 2) / bitrate;
+        let zero_high = (period_ticks * 3 + 4) / 8;
+        let one_high = (period_ticks * 3 + 2) / 4;
+        let bits = packet.bits_msb_first();
+        let mut high_ticks = [0u32; 16];
+        for index in 0..16 { high_ticks[index] = if bits[index] { one_high } else { zero_high }; }
+        Some(Self { period_ticks, high_ticks })
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DshotPacket(pub u16);
 
@@ -105,6 +129,15 @@ mod tests {
         assert_eq!((standard.0 ^ bidirectional.0) & 0x0F, 0x0F);
         assert_eq!(standard.0 >> 4, bidirectional.0 >> 4);
     }
+    #[test]
+    fn waveform_uses_configured_timer_ticks_and_msb_first_bits() {
+        let packet = DshotPacket::new(48, false).unwrap();
+        let waveform = DshotWaveform::from_packet(packet, DshotRate::Dshot600, 150_000_000).unwrap();
+        assert_eq!(waveform.period_ticks, 250);
+        assert!(waveform.high_ticks[0] < waveform.high_ticks[1]);
+        assert!(DshotWaveform::from_packet(packet, DshotRate::Dshot600, 0).is_none());
+    }
+
     #[test]
     fn reversible_mapping_is_configurable_and_preserves_neutral() {
         let config = ReversibleDshotConfig { reverse_min: 48, neutral: 1048, forward_max: 2047, deadband_counts: 8 };
