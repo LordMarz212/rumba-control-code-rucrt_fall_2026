@@ -11,10 +11,10 @@
 use teensy4_panic as _;
 
 #[rtic::app(device = teensy4_bsp, peripherals = true, dispatchers = [KPP])]
-mod app {
+mod pin_plan;\n\nmod app {
     use bsp::board;
     use rtic_monotonics::systick::{Systick, *};
-    use rumba_control::{DriverConfig, RumbaFirmware};
+    use rumba_control::{profile, RumbaFirmware};
     use teensy4_bsp as bsp;
 
     #[shared]
@@ -44,7 +44,7 @@ mod app {
             Shared {},
             Local {
                 heartbeat,
-                _firmware: RumbaFirmware::new(DriverConfig::default()),
+                _firmware: RumbaFirmware::new(profile::driver_config()),
             },
         )
     }
