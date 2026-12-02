@@ -36,7 +36,7 @@ robosim phase estimate + latched virtual front -> LedFaces -> SK9822 frames
 - **Robot interface:** `RobotControlPort` accepts `RobotOperator` and returns state, spin rate, validity, and phase. The default `robosim` feature provides `RobosimControlPort`, backed by the vendored robosim `control-core` source at a documented upstream commit. Board code implements `RobosimHardware` for sensor acquisition and ESC/indicator/debug output. No motion math is duplicated here.
 - **LEDs:** phase-to-virtual-front mapping, persistent directional marker layered above optional artwork, independent calibration for both faces, and SK9822 byte framing.
 - **Sensor helpers:** TFmini-S UART parser, H3LIS331DL 1 kHz / ±400 g register and sample conversion, and configurable battery-divider ADC scaling.
-- **Actuator helper:** DShot packet encoder/rate definitions; board-specific timer/DMA waveform generation and motor mapping remain to be implemented.
+- **Actuator helper:** DShot packet encoder/rate definitions and configurable signed-throttle mapping for a confirmed reversible/3D-mode ESC; board-specific timer/DMA waveform generation and Drive/Coast/Brake/Disarm policy remain to be implemented.
 
 ## Driver mapping
 
