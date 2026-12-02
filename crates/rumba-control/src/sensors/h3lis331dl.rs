@@ -17,7 +17,8 @@ pub const CTRL_REG1_1KHZ_XYZ: u8 = 0b0011_1111;
 pub const CTRL_REG4_BDU_400G: u8 = 0b1011_0000;
 /// Typical ±400 g sensitivity: 195 mg per 12-bit output digit.
 pub const SENSITIVITY_MG_PER_DIGIT_400G: f32 = 195.0;
-pub const STANDARD_GRAVITY_M_S2: f32 = 9.80665;\npub const SETTLE_TIME_US_1KHZ: u32 = 2_000;
+pub const STANDARD_GRAVITY_M_S2: f32 = 9.80665;
+pub const SETTLE_TIME_US_1KHZ: u32 = 2_000;
 
 /// Signed axis permutation from the sensor's native axes into robot-body axes.
 /// Each sensor axis maps to exactly one body axis; signs must be +1 or -1.
@@ -74,6 +75,40 @@ pub fn decode_sample(bytes: [u8; 6]) -> AccelSample {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[derive(Default)]
+    struct FakeBus { registers: [u8; 128], writes: std::vec::Vec<(u8, u8)> }
+
+    impl RegisterBus for FakeBus {
+        type Error = ();
+        fn read_registers(&mut self, first: u8, output: &mut [u8]) -> Result<(), Self::Error> {
+            let start = (first & 0x7F) as usize;
+            output.copy_from_slice(&self.registers[start..start + output.len()]);
+            Ok(())
+        }
+        fn write_register(&mut self, register: u8, value: u8) -> Result<(), Self::Error> {
+            self.writes.push((register, value));
+            self.registers[register as usize] = value;
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn bus_driver_checks_identity_configures_and_reads_xyz() {
+        let mut bus = FakeBus::default();
+        bus.registers[WHO_AM_I as usize] = WHO_AM_I_VALUE;
+        bus.registers[OUT_X_L as usize..OUT_X_L as usize + 6].copy_from_slice(&[0x60, 0, 0xA0, 0xFF, 0, 0x10]);
+        let mut driver = H3lis331dl::new(bus);
+        driver.initialize().unwrap();
+        assert_eq!(driver.bus.writes, configuration_writes());
+        assert_eq!(driver.read_sample().unwrap().raw, [6, -6, 256]);
+    }
+
+    #[test]
+    fn driver_rejects_unexpected_device_id() {
+        let mut driver = H3lis331dl::new(FakeBus::default());
+        assert_eq!(driver.initialize(), Err(DriverError::UnexpectedDeviceId(0)));
+    }
 
     #[test]
     fn configuration_selects_1khz_xyz_and_400g_with_bdu() {
