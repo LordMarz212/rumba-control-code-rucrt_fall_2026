@@ -13,6 +13,43 @@ impl DshotRate {
     }
 }
 
+/// Configurable signed-throttle mapping for an ESC confirmed to be in 3D mode.
+/// Do not use until the installed ESC's neutral and endpoint behavior is verified.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReversibleDshotConfig {
+    pub reverse_min: u16,
+    pub neutral: u16,
+    pub forward_max: u16,
+    pub deadband_counts: u16,
+}
+
+impl ReversibleDshotConfig {
+    pub fn valid(self) -> bool {
+        self.reverse_min >= 48
+            && self.reverse_min < self.neutral
+            && self.neutral < self.forward_max
+            && self.forward_max <= 2047
+            && self.deadband_counts < self.neutral - self.reverse_min
+            && self.deadband_counts < self.forward_max - self.neutral
+    }
+
+    /// Convert signed robosim motor duty (-1..=1) to a reversible DShot value.
+    /// None means invalid config or non-finite input; the caller must fail safe.
+    pub fn map_signed(self, duty: f32) -> Option<u16> {
+        if !self.valid() || !duty.is_finite() { return None; }
+        let duty = duty.clamp(-1.0, 1.0);
+        if duty == 0.0 { return Some(self.neutral); }
+        if duty < 0.0 {
+            let usable = self.neutral - self.deadband_counts - self.reverse_min;
+            let magnitude = -duty;
+            Some(self.reverse_min + (magnitude * usable as f32).round() as u16)
+        } else {
+            let usable = self.forward_max - self.neutral - self.deadband_counts;
+            Some(self.neutral + self.deadband_counts + (duty * usable as f32).round() as u16)
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DshotPacket(pub u16);
 
@@ -68,6 +105,16 @@ mod tests {
         assert_eq!((standard.0 ^ bidirectional.0) & 0x0F, 0x0F);
         assert_eq!(standard.0 >> 4, bidirectional.0 >> 4);
     }
+    #[test]
+    fn reversible_mapping_is_configurable_and_preserves_neutral() {
+        let config = ReversibleDshotConfig { reverse_min: 48, neutral: 1048, forward_max: 2047, deadband_counts: 8 };
+        assert!(config.valid());
+        assert_eq!(config.map_signed(-1.0), Some(48));
+        assert_eq!(config.map_signed(0.0), Some(1048));
+        assert_eq!(config.map_signed(1.0), Some(2047));
+        assert!(config.map_signed(f32::NAN).is_none());
+    }
+
     #[test]
     fn rejects_values_outside_eleven_bit_field() { assert!(DshotPacket::new(2048, false).is_none()); }
     #[test]
