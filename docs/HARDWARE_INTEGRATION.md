@@ -10,11 +10,16 @@
 - TFmini-S standard 9-byte UART frame parser;
 - H3LIS331DL 1 kHz / ±400 g register configuration constants and raw-sample conversion;
 - battery ADC divider scaling helper;
-- DShot packet encoder and supported-rate enumeration.
+- DShot packet encoder, timer-tick waveform helper, and configurable signed reversible-throttle mapping;
+- centralized software defaults and candidate Teensy 4.0 pin/resource plan (`profile.rs`, `pin_plan.rs`).
 
-These new sensor/actuator modules are **portable protocol helpers**, not board drivers. They do not configure Teensy peripherals, select pins, perform SPI/UART/DMA, or prove physical signal compatibility.
+These sensor/actuator modules are still portable cores, not complete board drivers. The new defaults and candidate pins provide a coherent build target, but actual UART/SPI/I²C/ADC/FlexPWM/DMA initialization and physical signal verification remain.
 
-The repository's GitHub Actions workflow runs host tests, a `no_std` check, and a `thumbv7em-none-eabihf` target check. This verifies the libraries compile; it does **not** mean a Teensy firmware image has been linked, flashed, or tested on a physical robot.
+The repository now includes a Teensy 4.0 RTIC/BSP application shell. GitHub Actions runs host tests, a `no_std` check, a Cortex-M7 target check, and links the release firmware ELF. This verifies that the application links; it does **not** mean it has been flashed or tested on a physical robot.
+
+## Development defaults and assumptions
+
+See [`ASSUMPTIONS.md`](ASSUMPTIONS.md) for the default profile, candidate pin map, confidence levels, and safety boundaries. The current profile assumes AETR channel order, 100 ms receiver timeout, 1 kHz control cadence, DShot600, 60 SK9822 pixels per face, and a candidate Teensy resource map. These are centralized and replaceable; the ESC's reversible mode and neutral values remain unverified and motor output stays disabled.
 
 ## Receiver: iBUS is the software target
 
