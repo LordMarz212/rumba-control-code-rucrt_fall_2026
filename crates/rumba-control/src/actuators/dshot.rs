@@ -21,7 +21,7 @@ impl DshotPacket {
     /// Values 0..=2047 are preserved; the caller owns safe arming and direction policy.
     pub fn new(value: u16, telemetry: bool) -> Option<Self> {
         if value > 2047 { return None; }
-        let payload = (value << 1) | u16::from(telemetry);
+        let payload = (value << 1) | if telemetry { 1 } else { 0 };
         let checksum = !((payload ^ (payload >> 4) ^ (payload >> 8)) & 0x0F) & 0x0F;
         Some(Self((payload << 4) | checksum))
     }
