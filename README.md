@@ -10,7 +10,7 @@ This repository is deliberately separate from the existing **robosim** project. 
 RadioMaster Zorro 4-in-1
           |
           v
-FlySky receiver -- iBUS serial (provisional; verify exact receiver)
+FlySky FS-RX2A Pro -- iBUS serial (target; verify exact board revision/output mode)
           |
           v
 receiver::ibus -> ReceiverFrame
@@ -83,6 +83,6 @@ The control and Rumba libraries are `no_std` and allocation-free. Tests use the 
 
 ## Current integration boundary
 
-This repository includes a portable control-loop library, not a flashable Teensy firmware image. The exact FlySky receiver variant, UART pins/baud, electrical signal level, Teensy board startup/HAL, LED SPI/DMA transport, ESC output implementation, and robosim firmware packaging still need hardware-specific integration and bench verification.
+This repository includes a portable control-loop library, not a flashable Teensy firmware image. The receiver target is the FS-RX2A Pro, but the exact board revision/output mode must be checked because RX2A Pro variants are documented inconsistently. The physical ESC signal protocol, installed sensor variants/wiring, existing Teensy pin map, LED pixel counts/power wiring, Teensy startup/HAL, and watchdog still need hardware-specific integration and bench verification. The robosim control-core source is vendored and its adapter is implemented; the board-level sensor and actuator drivers are not.
 
-See [hardware integration](docs/HARDWARE_INTEGRATION.md), [driver controls](docs/DRIVER_CONTROLS.md), and the [exact hardware details request](docs/TEAM_HARDWARE_REQUEST.md) for Teensy bring-up.
+See [hardware integration](docs/HARDWARE_INTEGRATION.md), [driver controls](docs/DRIVER_CONTROLS.md), and the [short list of genuinely required team details](docs/TEAM_HARDWARE_REQUEST.md) for Teensy bring-up.
