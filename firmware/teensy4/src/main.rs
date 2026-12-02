@@ -10,8 +10,11 @@
 
 use teensy4_panic as _;
 
+#[allow(dead_code)]
+mod pin_plan;
+
 #[rtic::app(device = teensy4_bsp, peripherals = true, dispatchers = [KPP])]
-mod pin_plan;\n\nmod app {
+mod app {
     use bsp::board;
     use rtic_monotonics::systick::{Systick, *};
     use rumba_control::{profile, RumbaFirmware};
