@@ -58,7 +58,7 @@ On any sensor read/transport failure, the board adapter must still return an `In
 
 ## ESC / motor output
 
-The portable DShot module now encodes standard 16-bit DShot packets and describes DShot150/300/600/1200 rates. It deliberately does not generate a timed waveform or map signed robosim motor outputs to ESC commands.
+The portable DShot module now encodes standard 16-bit DShot packets with the normal CRC and offers a separate inverted-CRC constructor for bidirectional DShot. It describes DShot150/300/600/1200 rates. It deliberately does not generate a timed waveform or map signed robosim motor outputs to ESC commands.
 
 Holybro documents DShot1200 and PWM support for the **Tekko32 F4 45A single ESC**. The separate Tekko32 F4 4-in-1 products have different models/specifications. The robosim BOM's short name is not enough to prove which physical unit is installed.
 
@@ -66,7 +66,7 @@ Before finalizing the board output driver, identify the exact ESC model/revision
 
 ## LEDs
 
-The Rust renderer and SK9822 byte encoder are portable. The board implementation still needs installed pixel count on each face, data/clock pin assignments, SPI/DMA transport, strip direction, and a verified external 5 V supply/current budget. The selected BTF-LIGHTING SK9822 product family is 5 V, clock+data, addressable RGB, with multiple density/length variants; the exact purchased variant and cut pixel count are not implied by the product family name.
+The Rust renderer and SK9822 byte encoder are portable; the encoder now emits the datasheet's full 32-bit all-ones end frame. The board implementation still needs installed pixel count on each face, data/clock pin assignments, SPI/DMA transport, strip direction, and a verified external 5 V supply/current budget. Because SK9822 input-high thresholds are not clearly guaranteed for 3.3 V controllers, plan a suitable 5 V-compatible level shifter rather than relying on direct Teensy drive. The selected BTF-LIGHTING SK9822 product family is 5 V, clock+data, addressable RGB, with multiple density/length variants; the exact purchased variant and cut pixel count are not implied by the product family name.
 
 Do not power the strip from a Teensy GPIO. Join signal grounds and use suitable signal-level hardware where required. A single row supports a virtual-front marker and one-dimensional patterns. A detailed 2D Rutgers logo or sponsor video requires multiple radial rows or a matrix plus actual artwork assets.
 
