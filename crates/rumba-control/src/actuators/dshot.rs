@@ -134,7 +134,7 @@ mod tests {
         let packet = DshotPacket::new(1024, false).unwrap();
         let waveform = DshotWaveform::from_packet(packet, DshotRate::Dshot600, 150_000_000).unwrap();
         assert_eq!(waveform.period_ticks, 250);
-        assert!(waveform.high_ticks[0] < waveform.high_ticks[1]);
+        assert!(waveform.high_ticks[0] > waveform.high_ticks[1]);
         assert!(DshotWaveform::from_packet(packet, DshotRate::Dshot600, 0).is_none());
     }
 
