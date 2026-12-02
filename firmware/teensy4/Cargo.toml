@@ -1,0 +1,30 @@
+[package]
+name = "rumba-teensy4"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Teensy 4.0 firmware application shell for Rumba"
+
+[[bin]]
+name = "rumba-teensy4"
+path = "src/main.rs"
+required-features = ["firmware"]
+test = false
+bench = false
+
+[features]
+default = []
+firmware = [
+    "dep:rumba-control",
+    "dep:rtic",
+    "dep:rtic-monotonics",
+    "dep:teensy4-bsp",
+    "dep:teensy4-panic",
+]
+
+[dependencies]
+rumba-control = { path = "../../crates/rumba-control", default-features = false, optional = true }
+rtic = { version = "2", features = ["thumbv7-backend"], optional = true }
+rtic-monotonics = { version = "1", default-features = false, features = ["cortex-m-systick"], optional = true }
+teensy4-bsp = { version = "0.6", features = ["rt"], optional = true }
+teensy4-panic = { version = "0.3", optional = true }
