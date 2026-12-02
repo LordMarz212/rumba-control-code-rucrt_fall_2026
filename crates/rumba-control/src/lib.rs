@@ -5,11 +5,13 @@
 //! Hardware-specific UART/SPI setup belongs in the Teensy firmware crate. This
 //! crate stays allocation-free and independent of the robot motion controller.
 
+pub mod actuators;
 pub mod driver;
 pub mod failsafe;
 pub mod firmware;
 pub mod leds;
 pub mod receiver;
+pub mod sensors;
 pub mod robot_interface;
 #[cfg(feature = "robosim")]
 pub mod robosim_adapter;
