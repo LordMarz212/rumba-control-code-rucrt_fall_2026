@@ -20,12 +20,12 @@ The design/BOM mentions Tekko32 F4 45A AM32, but Holybro sells several different
 
 Please provide:
 - exact model/revision (photo of the ESC and label, or purchase link);
-- firmware name/version and whether DShot input is enabled;
+- firmware name/version, whether DShot input is enabled, and whether AM32 3D/bidirectional mode is enabled (Rumba's two motor commands can be negative or positive);
 - which ESC output/channel drives each motor;
 - signal and ground wiring to the Teensy;
-- any configured motor reversal, idle/minimum, or signal-loss settings, if known.
+- configured neutral/deadband/endpoints, brake-on-stop behavior, motor reversal, idle/minimum, and signal-loss settings, if known.
 
-**Why:** we now have a DShot packet encoder, but the actual board-level waveform, command mapping, and safe arming behavior must match the installed ESC. We must not guess which channel drives which motor or whether the ESC is configured for DShot.
+**Why:** we now have a DShot packet encoder and configurable signed-throttle mapping, but Rumba needs genuine forward/neutral/reverse motor control. If the ESC is not in reversible/3D mode, signed robosim outputs cannot safely be mapped to it as-is. The board-level waveform, neutral/deadband/endpoints, brake/coast behavior, and safe arming must match the installed ESC. We must not guess which channel drives which motor or whether the ESC is configured for DShot.
 
 ## 3. Sensors and battery measurement: what is physically installed
 
