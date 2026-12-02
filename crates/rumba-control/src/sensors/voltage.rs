@@ -31,7 +31,7 @@ mod tests {
     #[test]
     fn scales_adc_reading_through_divider() {
         let divider = VoltageDivider { upper_ohms: 30_000.0, lower_ohms: 10_000.0, adc_reference_v: 3.3, adc_max_code: 4095 };
-        let code = (2.0 / 3.3 * 4095.0).round() as u16;
+        let code = (2.0f32 / 3.3f32 * 4095.0f32).round() as u16;
         assert!((divider.battery_voltage(code).unwrap() - 8.0).abs() < 0.02);
     }
 
