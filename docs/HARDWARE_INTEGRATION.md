@@ -58,11 +58,11 @@ On any sensor read/transport failure, the board adapter must still return an `In
 
 ## ESC / motor output
 
-The portable DShot module now encodes standard 16-bit DShot packets with the normal CRC and offers a separate inverted-CRC constructor for bidirectional DShot. It describes DShot150/300/600/1200 rates. It deliberately does not generate a timed waveform or map signed robosim motor outputs to ESC commands.
+The portable DShot module now encodes standard 16-bit packets with normal CRC and offers an inverted-CRC constructor for bidirectional DShot. It also has a configurable signed-throttle mapper for an ESC confirmed to be in AM32 3D/reversible mode. Rumba's robosim controller emits signed motor duties, so reversible forward/neutral/reverse behavior is essential; do not use the mapper until the ESC's neutral/deadband/endpoints are verified. The module describes DShot150/300/600/1200 rates but does not generate a timed waveform or handle Drive/Coast/Brake/Disarm mode policy.
 
 Holybro documents DShot1200 and PWM support for the **Tekko32 F4 45A single ESC**. The separate Tekko32 F4 4-in-1 products have different models/specifications. The robosim BOM's short name is not enough to prove which physical unit is installed.
 
-Before finalizing the board output driver, identify the exact ESC model/revision and firmware, confirm DShot input is enabled, confirm which ESC channel drives each motor, and verify motor direction, disarm/idle behavior, and signal-loss behavior. Then implement the Teensy timer/DMA waveform and safe arming policy for that exact topology. Do not connect motors or batteries for initial waveform testing.
+Before finalizing the board output driver, identify the exact ESC model/revision and firmware, confirm DShot input is enabled, confirm 3D/bidirectional motor mode is enabled (or determine how the installed hardware otherwise implements signed reverse commands), confirm which ESC channel drives each motor, and verify motor direction, neutral/deadband, brake-on-stop, disarm/idle behavior, and signal-loss behavior. Then implement the Teensy timer/DMA waveform and safe arming policy for that exact topology. Do not connect motors or batteries for initial waveform testing.
 
 ## LEDs
 
