@@ -13,6 +13,7 @@ pub mod leds;
 pub mod receiver;
 pub mod sensors;
 pub mod robot_interface;
+pub mod profile;
 #[cfg(feature = "robosim")]
 pub mod robosim_adapter;
 
