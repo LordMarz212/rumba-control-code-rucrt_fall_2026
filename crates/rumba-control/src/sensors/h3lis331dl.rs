@@ -100,7 +100,7 @@ mod tests {
         bus.registers[OUT_X_L as usize..OUT_X_L as usize + 6].copy_from_slice(&[0x60, 0, 0xA0, 0xFF, 0, 0x10]);
         let mut driver = H3lis331dl::new(bus);
         driver.initialize().unwrap();
-        assert_eq!(driver.bus.writes, configuration_writes());
+        assert_eq!(driver.bus.writes.as_slice(), &configuration_writes());
         assert_eq!(driver.read_sample().unwrap().raw, [6, -6, 256]);
     }
 
