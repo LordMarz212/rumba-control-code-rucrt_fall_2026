@@ -76,8 +76,11 @@ pub fn decode_sample(bytes: [u8; 6]) -> AccelSample {
 mod tests {
     use super::*;
 
-    #[derive(Default)]
     struct FakeBus { registers: [u8; 128], writes: std::vec::Vec<(u8, u8)> }
+
+    impl Default for FakeBus {
+        fn default() -> Self { Self { registers: [0; 128], writes: std::vec::Vec::new() } }
+    }
 
     impl RegisterBus for FakeBus {
         type Error = ();
