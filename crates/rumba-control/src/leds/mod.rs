@@ -251,10 +251,10 @@ mod tests {
     #[test]
     fn encodes_start_pixels_and_end_frame() {
         let frame = LedFrame { pixels: [Rgb::new(1, 2, 3); 2] };
-        let mut bytes = [0u8; 13];
-        assert_eq!(frame.encode_sk9822(16, &mut bytes).unwrap(), 13);
+        let mut bytes = [0u8; 16];
+        assert_eq!(frame.encode_sk9822(16, &mut bytes).unwrap(), 16);
         assert_eq!(&bytes[..4], &[0, 0, 0, 0]);
         assert_eq!(&bytes[4..8], &[0xF0, 3, 2, 1]);
-        assert_eq!(&bytes[12..], &[0xFF]);
+        assert_eq!(&bytes[12..], &[0xFF; 4]);
     }
 }
