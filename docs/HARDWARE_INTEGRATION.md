@@ -86,3 +86,14 @@ The repository now has an initial Teensy 4.0 RTIC/BSP application shell and CI b
 ## Genuine external facts
 
 The concise team request is in [TEAM_HARDWARE_REQUEST.md](TEAM_HARDWARE_REQUEST.md). It should ask only for facts that cannot be established from the software repo or published part documentation: actual installed board variants, wiring, calibration, and already-reserved pins. Channel mapping, dead zones, protocol parsers, sensor scaling helpers, DShot packet construction, and LED rendering are now software work.
+
+
+## Published references used for the implementation
+
+- [ST H3LIS331DL application note AN5881](https://www.st.com/resource/en/application_note/an5881-h3lis331dl-highg-400-g-full-scale-lowpower-3axis-digital-accelerometer-stmicroelectronics.pdf) — registers, 12-bit left-justified samples, ODR, full-scale, SPI/I²C.
+- [Benewake TFmini-S user manual](https://ai.benewake.com/en/resources/technical-documents/tfmini-s-user-manual/) — power, logic level, UART framing, standard nine-byte frame.
+- [Holybro Tekko32 F4 45A single ESC](https://holybro.com/products/tekko32-f4-45a-esc) — exact single-ESC product specifications and supported input protocols.
+- [AM32 ESC settings guide](https://github.com/am32-firmware/am32-wiki/blob/main/docs/guides/ESC-Settings-Explained.md) — reverse rotation, bidirectional/3D mode, braking settings.
+- [BTF-LIGHTING SK9822 product page](https://www.btf-lighting.com/products/1-sk9822-led-pixel-strip-data-and-clock-dc5v) and [SK9822 datasheet](https://cdn-shop.adafruit.com/product-files/2239/SK9822_SHIJI.pdf) — strip variants, supply, clock/data and frame structure.
+- [PJRC Teensy 4.0 specifications](https://www.pjrc.com/store/teensy40.html) — pin voltage limits and board I/O capabilities.
+- [teensy4-bsp 0.6.0 documentation](https://docs.rs/teensy4-bsp/0.6.0/teensy4_bsp/) — Rust runtime, memory map, and supported Teensy boards.
