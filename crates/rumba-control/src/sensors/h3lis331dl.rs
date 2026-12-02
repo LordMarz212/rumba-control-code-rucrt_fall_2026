@@ -19,6 +19,32 @@ pub const CTRL_REG4_BDU_400G: u8 = 0b1011_0000;
 pub const SENSITIVITY_MG_PER_DIGIT_400G: f32 = 195.0;
 pub const STANDARD_GRAVITY_M_S2: f32 = 9.80665;
 
+/// Signed axis permutation from the sensor's native axes into robot-body axes.
+/// Each sensor axis maps to exactly one body axis; signs must be +1 or -1.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AxisTransform {
+    pub body_axis_for_sensor: [u8; 3],
+    pub sign: [i8; 3],
+}
+
+impl AxisTransform {
+    pub const IDENTITY: Self = Self { body_axis_for_sensor: [0, 1, 2], sign: [1, 1, 1] };
+
+    pub fn apply(self, sensor_axes: [f32; 3]) -> Option<[f32; 3]> {
+        let mut body = [0.0; 3];
+        let mut used = [false; 3];
+        for sensor_axis in 0..3 {
+            let body_axis = self.body_axis_for_sensor[sensor_axis] as usize;
+            if body_axis >= 3 || used[body_axis] || (self.sign[sensor_axis] != 1 && self.sign[sensor_axis] != -1) {
+                return None;
+            }
+            used[body_axis] = true;
+            body[body_axis] = sensor_axes[sensor_axis] * self.sign[sensor_axis] as f32;
+        }
+        Some(body)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AccelSample {
     /// Acceleration in m/s² in the sensor's native X/Y/Z axes.
@@ -52,6 +78,14 @@ mod tests {
     #[test]
     fn configuration_selects_1khz_xyz_and_400g_with_bdu() {
         assert_eq!(configuration_writes(), [(0x20, 0x3F), (0x23, 0xB0)]);
+    }
+
+    #[test]
+    fn axis_transform_maps_and_signs_sensor_axes_into_body_frame() {
+        let transform = AxisTransform { body_axis_for_sensor: [1, 0, 2], sign: [-1, 1, -1] };
+        assert_eq!(transform.apply([1.0, 2.0, 3.0]), Some([2.0, -1.0, -3.0]));
+        let invalid = AxisTransform { body_axis_for_sensor: [0, 0, 2], sign: [1, 1, 1] };
+        assert_eq!(invalid.apply([1.0, 2.0, 3.0]), None);
     }
 
     #[test]
