@@ -21,5 +21,5 @@ jobs:
         run: cargo check --workspace --no-default-features
       - name: Check Teensy Cortex-M7 libraries
         run: cargo check --workspace --target thumbv7em-none-eabihf
-      - name: Check flashable Teensy firmware application
-        run: cargo check -p rumba-teensy4 --features firmware --target thumbv7em-none-eabihf
+      - name: Link Teensy firmware application
+        run: cargo build --release -p rumba-teensy4 --features firmware --target thumbv7em-none-eabihf
