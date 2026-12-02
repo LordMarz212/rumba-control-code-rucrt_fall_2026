@@ -58,7 +58,7 @@ mod tests {
     fn decodes_left_justified_signed_12_bit_values() {
         let sample = decode_sample([0x60, 0x00, 0xA0, 0xFF, 0x00, 0x10]);
         assert_eq!(sample.raw, [6, -6, 256]);
-        let one_digit = 0.195 / 1000.0 * STANDARD_GRAVITY_M_S2;
+        let one_digit = 195.0 / 1000.0 * STANDARD_GRAVITY_M_S2;
         assert!((sample.m_s2[0] - 6.0 * one_digit).abs() < 1e-6);
         assert!((sample.m_s2[1] + 6.0 * one_digit).abs() < 1e-6);
     }
