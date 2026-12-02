@@ -1,16 +1,26 @@
-# Rumba Teensy 4.0 firmware shell
+# Rumba Teensy 4.0 firmware
 
-This package is the beginning of the actual board application. It uses the maintained `teensy4-bsp` runtime and RTIC scheduler, constructs the portable `RumbaFirmware` control layer, and runs a slow onboard-LED heartbeat.
+This is the Teensy 4.0 application shell for Rumba. It uses the `teensy4-bsp` runtime and RTIC scheduler, constructs the portable Rumba control layer, and provides a heartbeat task for initial board bring-up.
 
-**Safety boundary:** this milestone deliberately does not configure receiver UART, sensors, ESC outputs, or SK9822 output. It cannot spin the motors. No motor output is enabled until the physical ESC variant, signal wiring, sensor wiring, and board pin map have been confirmed and the hardware drivers have been reviewed.
-
-Build the board image with:
+## Build
 
 ```sh
 rustup target add thumbv7em-none-eabihf
 cargo build --release -p rumba-teensy4 --features firmware --target thumbv7em-none-eabihf
 ```
 
-The Teensy 4 BSP provides the board runtime and memory map. A subsequent step will add a `.hex` conversion command using `cargo-binutils` / LLVM `objcopy` and the Teensy Loader.
+## Development defaults
 
-Next integrations: iBUS UART + RF-loss verification; TFmini-S UART; dual H3LIS331DL SPI/I²C acquisition and timestamping; battery ADC; DShot timer/DMA output; SK9822 SPI/DMA output and external power; watchdog and hard fault policy.
+The default software profile and candidate pin assignments are centralized in:
+
+- `rumba_control::profile`
+- `firmware/teensy4/src/pin_plan.rs`
+- `docs/ASSUMPTIONS.md`
+
+These defaults let host tests and board integration proceed without waiting for every physical measurement. They are not a verified wiring diagram.
+
+## Current hardware boundary
+
+The current RTIC app is still a heartbeat/control-layer construction shell. The next implementation is the board HAL adapter: UART receive tasks, I²C accelerometer acquisition, SPI SK9822 transport, ADC sampling, and a DShot FlexPWM/DMA backend.
+
+**Motor output remains disabled.** Do not arm ESCs using guessed pin routing, 3D-mode settings, or neutral values. The exact installed ESC's reversible mode, neutral/deadband, motor mapping, and signal-loss behavior must be confirmed before motor testing.
