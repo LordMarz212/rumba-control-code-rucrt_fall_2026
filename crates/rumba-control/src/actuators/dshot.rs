@@ -1,8 +1,10 @@
-//! DShot packet encoder. This does not generate the timed electrical waveform.
+//! Portable DShot packet and timer-tick waveform helpers.
 //!
-//! A Teensy timer/DMA backend must emit the 16-bit packet with the selected
-//! DShot timing. Keep signed motor direction and ESC arming policy outside
-//! this packet layer until the installed ESC topology/configuration is known.
+//! `DshotWaveform` computes compare values for a supplied timer clock. A
+//! Teensy FlexPWM/eDMA backend must still schedule those values on verified
+//! pins, enforce reset/latch timing, and implement Drive/Coast/Brake/Disarm.
+//! Signed mapping is configurable but is only valid for an ESC confirmed to
+//! use the matching AM32 3D/reversible mode and calibrated neutral/deadband.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DshotRate { Dshot150, Dshot300, Dshot600, Dshot1200 }
