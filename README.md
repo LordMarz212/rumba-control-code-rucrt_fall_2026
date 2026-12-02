@@ -35,6 +35,8 @@ robosim phase estimate + latched virtual front -> LedFaces -> SK9822 frames
 - **Failsafe:** frame timeout, malformed/missing/out-of-range data validation, stop latch, and a required toggle-off cycle after link loss.
 - **Robot interface:** `RobotControlPort` accepts `RobotOperator` and returns state, spin rate, validity, and phase. The default `robosim` feature provides `RobosimControlPort`, backed by the vendored robosim `control-core` source at a documented upstream commit. Board code implements `RobosimHardware` for sensor acquisition and ESC/indicator/debug output. No motion math is duplicated here.
 - **LEDs:** phase-to-virtual-front mapping, persistent directional marker layered above optional artwork, independent calibration for both faces, and SK9822 byte framing.
+- **Sensor helpers:** TFmini-S UART parser, H3LIS331DL 1 kHz / ±400 g register and sample conversion, and configurable battery-divider ADC scaling.
+- **Actuator helper:** DShot packet encoder/rate definitions; board-specific timer/DMA waveform generation and motor mapping remain to be implemented.
 
 ## Driver mapping
 
@@ -83,6 +85,6 @@ The control and Rumba libraries are `no_std` and allocation-free. Tests use the 
 
 ## Current integration boundary
 
-This repository includes a portable control-loop library, not a flashable Teensy firmware image. The receiver target is the FS-RX2A Pro, but the exact board revision/output mode must be checked because RX2A Pro variants are documented inconsistently. The physical ESC signal protocol, installed sensor variants/wiring, existing Teensy pin map, LED pixel counts/power wiring, Teensy startup/HAL, and watchdog still need hardware-specific integration and bench verification. The robosim control-core source is vendored and its adapter is implemented; the board-level sensor and actuator drivers are not.
+This repository includes a portable control-loop library, not a flashable Teensy firmware image. The receiver target is the FS-RX2A Pro, but the exact board revision/output mode must be checked because RX2A Pro variants are documented inconsistently. The DShot packet helper and sensor parsers are implemented, but the physical ESC variant/configuration, installed sensor variants/wiring, existing Teensy pin map, LED pixel counts/power wiring, Teensy startup/HAL, DMA outputs, and watchdog still need board-level integration and bench verification. The robosim control-core source is vendored and its adapter is implemented; the board-level sensor and actuator drivers are not.
 
 See [hardware integration](docs/HARDWARE_INTEGRATION.md), [driver controls](docs/DRIVER_CONTROLS.md), and the [short list of genuinely required team details](docs/TEAM_HARDWARE_REQUEST.md) for Teensy bring-up.
