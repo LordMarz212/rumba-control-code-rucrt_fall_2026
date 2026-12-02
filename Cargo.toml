@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/control-core", "crates/rumba-control"]
+members = ["crates/control-core", "crates/rumba-control", "firmware/teensy4"]
 
 [workspace.package]
 edition = "2021"
