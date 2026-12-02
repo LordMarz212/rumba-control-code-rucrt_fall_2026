@@ -4,7 +4,7 @@
 //! [`RobosimHardware`]. State estimation, phase, and motor control remain in
 //! robosim; this module only transfers the operator and diagnostics.
 
-use control_core::{Config, Controller, Fault, Input, Operator, Output, State};
+use control_core::{Config, Controller, Input, Operator, Output, State};
 
 use crate::firmware::RobotControlPort;
 use crate::robot_interface::{RobotFeedback, RobotOperator, RobotState};
@@ -142,6 +142,7 @@ fn map_state(state: State) -> RobotState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use control_core::Fault;
 
     #[derive(Default)]
     struct FakeHardware {
