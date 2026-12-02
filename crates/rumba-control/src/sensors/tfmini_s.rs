@@ -35,7 +35,7 @@ impl TfminiSDecoder {
         Self { bytes: [0; FRAME_LEN], len: 0, rejected_frames: 0 }
     }
 
-    pub const fn rejected_frames(&self) -> u32 { self.rejected_frames }
+    pub const fn rejected_frames(&self) -> u32 { self.rejected_frames }\n\n    /// Drop a partial frame after a UART error without clearing diagnostics.\n    pub fn reset(&mut self) { self.len = 0; }
 
     /// Feed one byte from the sensor UART. Returns only checksum-valid samples.
     pub fn push(&mut self, byte: u8) -> Option<TofSample> {
