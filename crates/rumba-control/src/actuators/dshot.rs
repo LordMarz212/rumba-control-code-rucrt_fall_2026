@@ -42,7 +42,7 @@ impl ReversibleDshotConfig {
         if duty < 0.0 {
             let usable = self.neutral - self.deadband_counts - self.reverse_min;
             let magnitude = -duty;
-            Some(self.reverse_min + (magnitude * usable as f32).round() as u16)
+            Some(self.neutral - self.deadband_counts - (magnitude * usable as f32).round() as u16)
         } else {
             let usable = self.forward_max - self.neutral - self.deadband_counts;
             Some(self.neutral + self.deadband_counts + (duty * usable as f32).round() as u16)
@@ -110,7 +110,7 @@ mod tests {
         let config = ReversibleDshotConfig { reverse_min: 48, neutral: 1048, forward_max: 2047, deadband_counts: 8 };
         assert!(config.valid());
         assert_eq!(config.map_signed(-1.0), Some(48));
-        assert_eq!(config.map_signed(0.0), Some(1048));
+        assert_eq!(config.map_signed(0.0), Some(1048));\n        assert!(config.map_signed(-0.01).unwrap() < 1048);\n        assert!(config.map_signed(0.01).unwrap() > 1048);
         assert_eq!(config.map_signed(1.0), Some(2047));
         assert!(config.map_signed(f32::NAN).is_none());
     }
