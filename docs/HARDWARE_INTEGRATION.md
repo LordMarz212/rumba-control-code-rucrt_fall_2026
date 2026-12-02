@@ -22,7 +22,7 @@ The transmitter is the RadioMaster Zorro 4-in-1 and the selected receiver target
 
 The exact RX2A Pro board/revision and output pad still need identification. RX2A Pro product listings are inconsistent about serial output variants. Confirm that the actual unit exposes iBUS channel frames, then verify its signal pad, output voltage, inversion, UART electrical format, receiver supply, and common ground. Teensy 4.0 GPIO is 3.3 V and is not 5 V tolerant; never connect an unverified signal directly.
 
-Pass every received byte to `RumbaFirmware::push_receiver_byte(byte, now_us)`. Call `receiver_io_error()` after UART overrun/framing errors. Call `RumbaFirmware::tick(now_us, &mut robot_port)` continuously, including when no bytes arrive.
+Configure the receiver UART for **115200 baud, 8 data bits, no parity, 1 stop bit (8N1)**. Pass every received byte to `RumbaFirmware::push_receiver_byte(byte, now_us)`. Call `receiver_io_error()` after UART overrun/framing errors. Call `RumbaFirmware::tick(now_us, &mut robot_port)` continuously, including when no bytes arrive.
 
 ### RF-loss behavior
 
