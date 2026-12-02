@@ -20,4 +20,4 @@ pub use firmware::{FirmwareTick, RobotControlPort, RumbaFirmware};
 pub use receiver::ReceiverFrame;
 pub use robot_interface::{RobotFeedback, RobotOperator, RobotState};
 #[cfg(feature = "robosim")]
-pub use robosim_adapter::{RobosimControlPort, RobosimHardware};
+pub use robosim_adapter::{rumba_profile_config, RobosimControlPort, RobosimHardware};
