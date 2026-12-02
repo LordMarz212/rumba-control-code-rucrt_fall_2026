@@ -1,57 +1,94 @@
-# Rumba hardware details needed for Teensy firmware
+# Rumba: the hardware facts we still need
 
-Please answer what you can and mark unknown items **unknown**. Photos of labels, both sides of the Teensy, receiver, sensor boards, ESCs, and a wiring sketch are useful. Please include links or exact part numbers rather than approximate names.
+This is deliberately shorter than a general hardware questionnaire. The Rust control layer already has the driver mapping, iBUS decoder, receiver timeout, controlled-stop latch, robosim bridge, and generic SK9822 renderer. Please do not re-decide those.
 
-## 1. Board and wiring
+## Already decided / usable assumptions
 
-- Confirm the board is Teensy 4.0 (not 4.1 or another controller). Provide a clear photo of the board and any carrier PCB.
-- Send the current wiring diagram or pin table. For each connection, give the Teensy pin number, device pin name, signal direction, and voltage level.
-- Identify which Teensy pins are already occupied or reserved.
-- Confirm whether any signal needs a level shifter, inverter, pull-up, or shared ground. Teensy 4.0 signal pins accept 0–3.3 V and are not 5 V tolerant; do not connect a 5 V signal directly. [PJRC Teensy 4.0 pin reference](https://www.pjrc.com/store/teensy40.html).
-- Give the regulated voltages available to the Teensy, receiver, sensors, ESC signal side, and LEDs, including ground connections.
+- Transmitter: RadioMaster Zorro 4-in-1; use AFHDS 2A for the FlySky receiver.
+- Receiver target: **FlySky FS-RX2A Pro**. Software currently targets standard iBUS channel frames.
+- Main controller: Teensy 4.0.
+- Robot control: keep the existing `robosim` control core; do not rewrite its movement logic.
+- Target spin: 3,000 RPM.
+- Driver mapping: left stick vertical = spin throttle; right stick X/Y = translation relative to the LED virtual front; one switch = spin enable. Channel indices and stick inversion are configurable.
+- Spin sensors in the robosim design: two H3LIS331DL high-g accelerometers, no gyro.
+- Heading sensor in the latest BOM: TFmini-S. The source tree also contains older TFmini Plus assumptions/helper code, so the installed model needs to be confirmed before final sensor UART setup.
+- LEDs: the selected BTF-LIGHTING SK9822 strip, one on each face. The renderer supports different pixel counts and calibration for the two faces.
 
-## 2. Receiver and radio failsafe
+## What we genuinely need from the team
 
-- Exact receiver manufacturer/model and hardware revision; exact RadioMaster Zorro 4-in-1 model/module and firmware/model configuration.
-- Receiver output mode selected for the wire to the Teensy: iBUS channel data, SBUS, PWM, or something else. Confirm whether iBUS is inverted and its baud rate, frame format, signal voltage, and receiver connector pinout from the manual.
-- State the actual receiver-to-Teensy TX/RX wiring and which Teensy UART pins are used.
-- Confirm the channel table observed by the Teensy: channel number, stick/switch, and low/center/high values in microseconds. In particular identify spin throttle, translation X, translation Y, and the spin-enable switch. Current software defaults are CH3 throttle, CH1/CH2 translation, CH5 enable; these are provisional until measured.
-- On transmitter power-off / RF loss, what does the receiver actually do to iBUS? Choose the manual's setting and report it: stop output, send configured per-channel failsafe values, hold last values, or another behavior.
-- If it sends configured values, give the measured/configured microsecond value for every channel, especially enable and throttle. We expect enable OFF (normally near 1000 µs) and throttle minimum (normally near 1000 µs), subject to the real channel mapping.
-- Send a short description/video of a bench test with transmitter powered on, then off: does iBUS stop, continue with fallback values, or hold its last frame? Include the values if available.
+### 1. A photo of the actual receiver board and its output wiring
 
-**Do not assume `000` is a generic kill signal.** Our software treats missing/stale frames and invalid channel values as a failsafe and asks robosim to stop. The receiver's RF-loss behavior is configured separately. A receiver that continues sending valid held values can prevent the software timeout from detecting RF loss, so its exact fallback behavior must be known and configured.
+We already have the model name FS-RX2A Pro. What remains uncertain is the exact board/revision and output mode: listings for RX2A Pro variants do not consistently describe the same serial output (some describe iBUS, others describe S.BUS).
 
-## 3. Spin sensors and ToF
+Please send:
+- a clear photo of both sides of the actual receiver, including its label/revision and connector/pads;
+- which output pad/wire is connected (or intended to connect) to the Teensy;
+- confirmation whether that output is iBUS or S.BUS, and whether the output is inverted.
 
-- Confirm the exact two accelerometer boards/part numbers. Current robosim source assumes H3LIS331DL sensors; provide breakout-board vendor/link and schematic if available.
-- Confirm sensor interface (SPI or I²C), bus voltage, clock rate, each sensor's chip-select pin, each data-ready/interrupt pin, and which Teensy pins carry SCK/MOSI/MISO or SDA/SCL.
-- Provide the physical orientation of each accelerometer on the robot, distance from the spin axis, sign/orientation of its X/Y/Z axes, and whether both chips are mounted opposite each other.
-- Confirm configured range and output data rate. The robosim hardware notes assume ±400 g and 1000 samples/s; say if the real boards/configuration differ.
-- Confirm the exact ToF unit: current robosim documents conflict between TFmini-S and TFmini Plus. Give exact product label/revision and breakout board.
-- Give ToF UART pin mapping, voltage level, baud, frame format, configured sample rate, supply, mounting location, and beam direction. The robosim model assumes 1000 Hz and 921600 baud, which must be checked against the actual sensor.
-- Confirm whether there are wheel encoders or battery-voltage measurements wired to the controller; give part numbers and pins, or say none.
+**Why it matters:** our current decoder expects iBUS frames. S.BUS uses a different frame format and UART configuration. The Teensy UART must be configured to match the actual signal; software cannot decode the wrong protocol just by choosing different channel mappings.
 
-## 4. ESCs, motors, and safe stop
+Also tell us the receiver's configured behavior when the Zorro is switched off / RF link is lost: does it stop transmitting, hold the last channel values, or keep sending preset failsafe values? If it sends preset values, tell us the configured values for the enable switch and throttle.
 
-- Exact ESC and motor models/revisions and ESC firmware/configuration.
-- For each ESC, identify signal wire to Teensy pin, signal protocol (PWM/OneShot/DShot/other), update rate, pulse/duty range, neutral/arm values, signal polarity, and which motor/side it drives.
-- What does each ESC do if its control signal disappears or becomes invalid? Provide its configured failsafe behavior.
-- Explain what physical mechanism, if any, disconnects or inhibits motor power during setup and bench checks. The current software maps the pilot switch to controlled spin-down; it does not add an independent power cutoff.
-- Confirm the requested controller loop rate and watchdog/reset behavior, if the team has already selected them.
+**Why it matters:** a receiver can keep sending perfectly valid serial frames after RF loss. A byte-stream timeout alone will not detect that. The intended fallback is enable OFF and throttle minimum, and we need to bench-test that behavior.
 
-## 5. LEDs and power
+### 2. The actual ESC model and signal mode
 
-- Confirm exact SK9822 strip product, number of strips, installed pixel count on each face, and whether both strips are wired independently or daisy-chained.
-- Give Teensy data/clock pin assignments, any level shifter used, strip direction/start pixel, physical front marker location, and pixel order when viewed from each face.
-- Give the 5 V LED supply rating, fuse/current limit, expected maximum brightness, ground connection, and connector/wire size if known.
-- Send Rutgers/sponsor image files and say whether the team expects a one-row pattern or a multi-row display. The current code can render one-dimensional effects; a detailed 2D logo/video needs a matrix or multiple rows.
+The current robosim drivetrain BOM lists Tekko32 F4 45 A AM32 ESCs, but the physical build and firmware settings must be confirmed.
 
-## 6. Build and bench setup
+Please provide:
+- exact ESC model/revision and firmware;
+- whether the Teensy should command PWM, OneShot, DShot, or another protocol;
+- the signal update rate and the documented neutral/disarm values;
+- what the ESC does if the command signal disappears or becomes invalid;
+- which ESC drives which motor.
 
-- Confirm Rust firmware is the intended Teensy software environment. If the team expects Arduino/C++, say so before board drivers are written.
-- List available programming/debug equipment and confirm how the team currently flashes a Teensy 4.0.
-- Confirm the robot can be checked first with ESCs/motors disconnected and the weapon mechanically disabled, then secured for a controlled motor test.
-- State what instruments are available: multimeter, oscilloscope/logic analyzer, current-limited supply, and USB serial logging.
+**Why it matters:** robosim produces logical motor commands; the board firmware must convert those into the exact electrical signal the ESC expects. Getting this wrong can cause motors not to arm, spin unexpectedly, or fail to stop as intended.
 
-The most useful first reply is sections 1–4 with exact part numbers, pin numbers, voltages, and the receiver's transmitter-off behavior. Sections 5–6 can follow if those details are not at hand.
+### 3. Confirm the installed sensors and how they are wired
+
+The robosim design assumes:
+- two H3LIS331DL accelerometers, mounted opposite each other;
+- a TFmini-S heading/range sensor (older source notes also mention TFmini Plus);
+- a battery-voltage measurement, because the controller checks voltage before arming.
+
+Please send:
+- photos/part numbers of the two accelerometer boards and the ToF sensor label;
+- whether the accelerometers use SPI or I²C, their chip-select/data-ready pins, and their Teensy pin connections;
+- the ToF UART pins and its configured baud rate;
+- the battery-voltage ADC pin and voltage-divider resistor values, if already built;
+- a simple sketch or photo showing sensor orientation and mounting positions.
+
+**Why it matters:** the control algorithm depends on fresh, correctly timestamped measurements and the accelerometers' physical orientation. The exact ToF model determines its setup/serial details. The battery voltage input is also required by robosim's arming checks.
+
+### 4. Existing Teensy wiring (only if it is already wired)
+
+If the receiver, sensors, ESCs, or LEDs are already connected, send a pin map or clear photos showing every Teensy connection and any pins already reserved.
+
+If the board is **not wired yet**, just say so. We can choose the pin assignments ourselves; you do not need to decide them for us.
+
+**Why it matters:** we should not assign a UART/SPI pin that is already occupied, but there is no reason to ask the team to choose pins before a wiring plan exists.
+
+### 5. LED installation details (needed for final board setup, not for the renderer)
+
+Please confirm:
+- number of SK9822 pixels installed on each face;
+- whether the two strips have separate data/clock connections or are daisy-chained;
+- which 5 V supply powers them and its current rating/fuse;
+- whether the strip has one row of LEDs or a multi-row/matrix layout.
+
+**Why it matters:** the Rust renderer is already generic. Pixel count is needed to instantiate its fixed-size frames, and the power/wiring details are needed before driving the strips. A single row can show a moving marker and one-dimensional patterns; a detailed 2D logo/video needs a matrix or multiple rows.
+
+## Things we can determine or implement ourselves
+
+- Channel order, stick direction, dead zones, and switch mapping: configurable in Rust and calibratable from receiver readings. We do not need the team to decide an AETR channel order in advance.
+- UART parsing, channel normalization, receiver timeout, stop latch, and driver logic: software work.
+- LED marker placement and face-specific phase offsets: calibrate on the assembled robot with motors disabled.
+- Teensy pin choices: we can choose them if the board is not already wired.
+- robosim API mapping: the current repository already vendors the matching control-core source revision and has a concrete adapter.
+- Rust host tests and target compilation: handled by the repository's GitHub Actions workflow.
+
+## Important boundary
+
+The current repository is a portable, tested Rust control library, **not yet a complete flashable Teensy firmware image**. The remaining board-specific work is UART/SPI setup, sensor acquisition and timestamping, ESC signal generation, LED transport/power integration, startup/linker configuration, and watchdog behavior. Those are the pieces that depend on the actual hardware and wiring above.
+
+For a first reply, the most useful items are **1–3**. Items 4–5 can follow if the wiring and LED installation are not finalized.
