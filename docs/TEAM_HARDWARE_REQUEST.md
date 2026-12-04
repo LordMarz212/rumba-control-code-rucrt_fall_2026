@@ -1,18 +1,19 @@
 # Rumba: only the hardware facts we still need
 
-This is a request for physical facts, not software design decisions. We have already chosen iBUS as the receiver protocol target, implemented the control mapping and failsafe logic, added sensor protocol helpers, and built the portable DShot packet encoder. Please do not ask the team to choose channel mappings, dead zones, code architecture, or LED modes.
+This is a request for physical facts, not software design decisions. The intended transmitter is RadioMaster Pocket ELRS in its FCC-region version. The receiver model and receiver output protocol are still unknown; FS-RX2A Pro is only an earlier possibility, not a confirmed choice. We have implemented protocol-neutral control mapping/failsafe logic, an iBUS parser, sensor helpers, and a portable DShot packet encoder. Please do not ask the team to choose code architecture or LED modes.
 
 ## 1. Receiver: actual board and signal
 
-Target is FlySky FS-RX2A Pro with iBUS and RadioMaster Zorro 4-in-1 using AFHDS 2A.
+Please identify the actual receiver that will bind to the RadioMaster Pocket ELRS. It must be compatible with the intended 2.4 GHz ELRS radio. Do not assume FS-RX2A Pro or iBUS.
 
 Please provide:
 - clear photos of both sides of the actual receiver, showing its label/revision and pads/connectors;
-- which pad/wire will feed the Teensy and whether it is the iBUS output;
+- receiver output protocol/interface (for UART output, CRSF, iBUS, SBUS, or other) and the pad/wire that carries it;
 - receiver output voltage and whether the signal is inverted;
-- what happens to the serial output when the transmitter is switched off: stops, holds last values, or continues sending preset failsafe values. If preset values are used, provide the enable-switch and throttle values.
+- the RF band and firmware/configuration shown by the transmitter and receiver, including the ELRS regulatory domain and binding status;
+- what happens to the output when the transmitter is switched off: stops, holds last values, or continues sending preset failsafe values. If preset values are used, provide enable-switch and throttle values.
 
-**Why:** the Rust parser expects iBUS. We need the actual signal pad and electrical level before connecting it to a 3.3 V-only Teensy input. A receiver may continue sending valid serial frames after RF loss, so the actual failsafe behavior must be bench-tested.
+**Why:** the current Rust byte parser supports iBUS only. ELRS UART receivers commonly output CRSF, which would need a protocol adapter before the Teensy code can read it. We need the exact protocol and electrical signal before choosing parser/UART settings or connecting anything to the Teensy's 3.3 V-only GPIO. A receiver may continue sending valid fallback frames after RF loss, so its actual failsafe behavior must be bench-tested.
 
 ## 2. ESC: exact installed model and wiring
 
@@ -65,6 +66,7 @@ Please provide:
 
 We can handle all of this in software:
 - iBUS parsing, channel mapping, stick inversion, dead zones, throttle scaling, and enable-switch behavior;
+- a CRSF or other receiver parser once the selected receiver's output protocol is confirmed;
 - receiver timeout and controlled-stop logic;
 - TFmini-S frame parsing and H3LIS331DL register/sample conversion;
 - DShot packet construction and DShot rate selection once the exact ESC is identified;

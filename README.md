@@ -12,13 +12,13 @@ This repository is deliberately separate from the existing **robosim** project. 
 ## Architecture
 
 ```text
-RadioMaster Zorro 4-in-1
+RadioMaster Pocket ELRS (FCC-region version intended; exact firmware/configuration not yet verified)
           |
           v
-FlySky FS-RX2A Pro -- iBUS serial (target; verify exact board revision/output mode)
+ELRS-compatible receiver -- exact model and receiver-to-Teensy serial protocol TBD
           |
           v
-receiver::ibus -> ReceiverFrame
+receiver protocol adapter -> ReceiverFrame
           |
           v
 DriverMapper -> RobotOperator + failsafe state
@@ -34,7 +34,7 @@ robosim phase estimate + latched virtual front -> LedFaces -> SK9822 frames
 
 ### What lives here
 
-- **Receiver decoding:** incremental iBUS frame parser; protocol is isolated so another serial protocol can be added without changing driver mapping.
+- **Receiver decoding:** incremental iBUS frame parser is implemented. The intended transmitter is RadioMaster Pocket ELRS (FCC-region version); the receiver model and its UART output protocol are unconfirmed. Standard UART ELRS receivers commonly use CRSF, which this repository does not parse yet. Add/select a receiver adapter after the receiver is identified; keep `ReceiverFrame` and driver mapping protocol-independent.
 - **Firmware loop:** `RumbaFirmware` retains the last valid frame, feeds receiver bytes, requests safe output on UART errors/timeouts, and calls a `RobotControlPort` implementation every control tick.
 - **Driver mapping:** configurable channel assignments, stick inversion, throttle-to-RPM mapping, translation dead zone, and up to four optional LED-mode switch bindings.
 - **Failsafe:** frame timeout, malformed/missing/out-of-range data validation, stop latch, and a required toggle-off cycle after link loss.
@@ -50,16 +50,16 @@ We use documented defaults and sensible placeholders to keep software moving. Th
 
 ## Driver mapping
 
-Default channel indices use the common AETR order as a starting point; **verify and calibrate them against the actual Zorro model before powering motors**:
+Default channel indices use the common AETR order as a starting point; **verify and calibrate them against the Pocket model setup and selected receiver before powering motors**:
 
-| iBUS channel | Default use | Driver control |
+| Receiver channel | Placeholder use | Driver control |
 |---:|---|---|
 | CH1 | Right X | Translation X |
 | CH2 | Right Y | Translation Y |
 | CH3 | Left Y | Spin throttle |
 | CH5 | Switch | Spin enable |
 
-All indices are zero-based in `ChannelMap`. They are configuration, not assumptions baked into the decoder. Throttle maps 1000..2000 us to 0..max_rpm (default 3000). Translation maps 1000..2000 us to -1..1 with a configurable dead zone.
+All indices are zero-based in `ChannelMap`. They are configuration, not assumptions baked into the decoder. The AETR mapping is a placeholder until transmitter model setup and receiver channel output are inspected. Throttle maps 1000..2000 us to 0..max_rpm (default 3000). Translation maps 1000..2000 us to -1..1 with a configurable dead zone.
 
 Optional LED switches are configured separately in `DriverConfig::auxiliary`. Each binding selects a mode while that switch is ON; OFF returns to `VirtualFront` unless another mapped switch is ON. Unbound switches have no software effect. The default map binds none. If more than one mapped switch is ON, the last configured binding has priority. The mapper reports only a `LedMode` selection: the firmware's artwork provider can add or replace images without changing receiver parsing or drive mapping. Optional modes are reported only while feedback says the robot is spinning; `VirtualFront` is always the fallback.
 
@@ -95,7 +95,7 @@ The control and Rumba libraries are `no_std` and allocation-free. Tests use the 
 
 ## Current integration boundary
 
-This repository includes a portable control-loop library, not a flashable Teensy firmware image. The receiver target is the FS-RX2A Pro, but the exact board revision/output mode must be checked because RX2A Pro variants are documented inconsistently. The DShot packet helper and sensor parsers are implemented, but the physical ESC variant/configuration, installed sensor variants/wiring, existing Teensy pin map, LED pixel counts/power wiring, Teensy startup/HAL, DMA outputs, and watchdog still need board-level integration and bench verification. The robosim control-core source is vendored and its adapter is implemented; the board-level sensor and actuator drivers are not.
+This repository includes a Teensy application shell that builds, but not runnable robot firmware. The intended transmitter is RadioMaster Pocket ELRS (FCC-region version); the receiver model, matching ELRS configuration, receiver output protocol, and channel setup are unknown. iBUS parsing exists, but CRSF parsing and board integration are not complete. The DShot packet helper and sensor parsers are implemented, but the physical ESC variant/configuration, installed sensor variants/wiring, existing Teensy pin map, LED pixel counts/power wiring, Teensy startup/HAL, DMA outputs, and watchdog still need board-level integration and bench verification. The robosim control-core source is vendored and its adapter is implemented; the board-level sensor and actuator drivers are not.
 
 See [hardware integration](docs/HARDWARE_INTEGRATION.md), [driver controls](docs/DRIVER_CONTROLS.md), and the [short list of genuinely required team details](docs/TEAM_HARDWARE_REQUEST.md) for Teensy bring-up.
 

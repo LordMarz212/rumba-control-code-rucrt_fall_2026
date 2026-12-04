@@ -6,8 +6,12 @@ This file records the defaults used to keep development moving. A default is not
 
 | Setting | Default | Why this is a reasonable starting point | Confidence |
 |---|---:|---|---|
-| Radio protocol | FlySky iBUS | Explicit project decision | Chosen |
-| Receiver UART | 115200, 8N1 | Standard iBUS channel stream | Documented |
+| Transmitter | RadioMaster Pocket ELRS, FCC-region version intended | User direction; exact unit/firmware not inspected | Intended; verify label and firmware |
+| RF link | ExpressLRS 2.4 GHz | Matches the intended Pocket ELRS version | Intended; receiver must also be compatible 2.4 GHz ELRS |
+| Receiver model | Not selected/confirmed; FS-RX2A Pro is not a committed choice | User clarified it may be another receiver | Unknown |
+| Receiver serial protocol | iBUS parser currently implemented; ELRS UART receiver commonly uses CRSF | Keep protocol adapter separate from channel mapping | Open; select after receiver is identified |
+| iBUS UART | 115200, 8N1 | Existing iBUS parser profile only | Protocol-specific helper default; not a receiver decision |
+| ELRS region | FCC-region product/configuration intended for U.S. use; ELRS 2.4 GHz domain must match local requirements and receiver firmware | User requested FCC-region compliance | Configure/verify on both devices; FCC label alone is not a software compliance check |
 | Channel mapping | AETR; CH3 throttle, CH1/2 translation, CH5 enable | Common channel order; easy to remap | Assumption |
 | Receiver timeout | 100 ms | About 10 missed 10 ms update intervals; conservative startup timeout | Software default |
 | Channel range | 750–2250 µs | Broad sanity envelope around typical 1000–2000 µs channels | Software default |
@@ -29,7 +33,7 @@ These are proposed assignments for a board that has not yet been wired. They are
 
 | Function | Candidate connection |
 |---|---|
-| iBUS receiver RX | Serial1 RX, pin 0 |
+| Receiver UART RX | Serial1 RX, pin 0 (candidate only; protocol may need other UART signals/configuration) |
 | TFmini-S RX | Serial2 RX, pin 7 |
 | Both H3LIS331DL sensors | I²C0 SDA 18 / SCL 19, addresses 0x18 and 0x19 |
 | SK9822 clock/data | SPI0 SCK 13 / MOSI 11 |

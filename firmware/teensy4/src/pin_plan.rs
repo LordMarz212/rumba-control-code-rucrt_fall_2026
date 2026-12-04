@@ -3,7 +3,7 @@
 //! Pin numbers are centralized here and are not proof of the physical wiring.
 //! Verify peripheral mux/DMA routing before enabling any output.
 
-pub const IBUS_RX_PIN: u8 = 0; // Serial1 RX
+pub const RECEIVER_UART_RX_PIN: u8 = 0; // Serial1 RX; candidate, protocol-dependent wiring remains unverified
 pub const TFMINI_RX_PIN: u8 = 7; // Serial2 RX
 
 pub const ACCEL_I2C_SDA_PIN: u8 = 18; // Wire SDA

@@ -27,7 +27,7 @@ The intended on-robot data path is:
 
 ```text
 Receiver UART bytes
-  -> receiver::ibus::IbusDecoder
+  -> selected receiver protocol adapter (iBUS parser exists; CRSF not yet implemented)
   -> ReceiverFrame (validated channels + timestamp)
   -> DriverMapper (channel map + failsafe + virtual-front reference)
   -> RobotOperator
@@ -53,7 +53,7 @@ application does not yet implement this path; see [status](PROJECT_STATUS.md).
 | Path | What it owns | Start reading here |
 |---|---|---|
 | `crates/rumba-control/src/lib.rs` | Public module exports and `no_std` boundary | Crate-level API |
-| `receiver/ibus.rs` | Incremental iBUS frame decoding, checksum, resynchronization | `IbusDecoder::push` |
+| `receiver/ibus.rs` | Incremental iBUS frame decoding, checksum, resynchronization | `IbusDecoder::push`; this does not imply iBUS is the selected hardware protocol |
 | `receiver/mod.rs` | Timestamped `ReceiverFrame` representation | Frame fields |
 | `driver.rs` | Channel config, stick normalization, translation transform, enable state, virtual-front capture, optional LED switches | `DriverMapper::update` |
 | `failsafe.rs` | Channel sanity checks, stale/future/missing frame errors | `validate_frame` |
@@ -89,7 +89,7 @@ The table distinguishes project/design inputs from confirmed physical installati
 
 | Component | Project/software target | Physical status / next confirmation |
 |---|---|---|
-| Radio | RadioMaster Zorro 4-in-1; FlySky FS-RX2A Pro target; iBUS parser | Confirm actual receiver revision, iBUS pad, voltage/inversion, channel order, and transmitter-off output behavior |
+| Radio | RadioMaster Pocket ELRS (FCC-region version intended); receiver model and output protocol open; iBUS parser exists, CRSF parser does not | Identify an ELRS-compatible receiver and its serial output protocol, electrical levels, wiring, channel mapping, and transmitter-off behavior. FS-RX2A Pro is not confirmed |
 | Main MCU | Teensy 4.0 application target | Confirm board revision and existing wiring. Candidate pins in `pin_plan.rs` are not verified; Teensy GPIO is 3.3 V only |
 | Accelerometers | Two H3LIS331DL; helper targets 1 kHz and ±400 g | Confirm exact boards, bus, addresses/chip-selects, mounting axes, calibration, acquisition cadence and pair skew |
 | ToF sensor | Rumba software helper targets TFmini-S | Exact installed sensor is unknown. Robosim documents TFmini Plus in some places; resolve the product before matching UART settings and parser |
@@ -100,11 +100,13 @@ The table distinguishes project/design inputs from confirmed physical installati
 | Battery sensing | Divider-scaling helper exists; interlock disabled | Provide resistor values and ADC wiring; calibrate against a meter before using it |
 | Control rate | 1 kHz software target; 3000 RPM controller target | These are design targets, not measured Teensy deadlines or a validated operating envelope |
 
-For receiver RF loss, do not assume channel value zero is a universal stop. iBUS
-frames have no universal RF-valid flag; a receiver can stop sending or continue
-sending fallback values. Our code handles missing/stale/invalid frames and
-requires a toggle cycle after detected loss, but receiver behavior must be
-configured and tested separately.
+For receiver RF loss, do not assume channel value zero is a universal stop.
+Protocol framing and RF-link status depend on the selected receiver/output
+protocol. The current iBUS path detects missing/stale/invalid frames; a receiver
+may instead continue sending preset fallback values. The driver requires an
+enable-OFF cycle after detected loss, but the selected receiver's behavior must
+be configured and tested separately. ELRS UART receivers commonly output CRSF;
+the present firmware does not yet parse CRSF.
 
 ### Project-document mismatches to resolve
 
@@ -126,8 +128,10 @@ Do not silently treat the product names as interchangeable.
 
 ## Safe interpretation of defaults
 
-- **Chosen** means a software/project decision (for example, iBUS as the parser
-  target), not evidence about the installed board.
+- **Intended** means user direction (the Pocket ELRS FCC-region transmitter),
+  not proof of the purchased unit, receiver, firmware, or RF configuration.
+- **Implemented** means a protocol helper exists (iBUS today), not evidence that
+  it matches the selected receiver.
 - **Documented** means a published device property or protocol setting.
 - **Simulation/design target** means a value used by the model/profile, not a
   measurement of Rumba.

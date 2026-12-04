@@ -21,19 +21,21 @@ The repository now includes a Teensy 4.0 RTIC/BSP application shell. GitHub Acti
 
 See [`ASSUMPTIONS.md`](ASSUMPTIONS.md) for the default profile, candidate pin map, confidence levels, and safety boundaries. The current profile assumes AETR channel order, 100 ms receiver timeout, 1 kHz control cadence, DShot600, 60 SK9822 pixels per face, and a candidate Teensy resource map. These are centralized and replaceable; the ESC's reversible mode and neutral values remain unverified and motor output stays disabled.
 
-## Receiver: iBUS is the software target
+## Radio and receiver: selected direction, receiver open
 
-The transmitter is the RadioMaster Zorro 4-in-1 and the selected receiver target is the FlySky FS-RX2A Pro. The software target is **iBUS**; do not reopen the protocol choice unless the physical receiver cannot provide it.
+The intended transmitter is a **RadioMaster Pocket ELRS, FCC-region version**. Verify the actual unit, internal ELRS firmware, RF power/configuration, and location-specific regulatory settings before operation. The exact receiver has not been selected or confirmed; the FlySky FS-RX2A Pro is not a committed choice and must not be assumed compatible with ELRS.
 
-The exact RX2A Pro board/revision and output pad still need identification. RX2A Pro product listings are inconsistent about serial output variants. Confirm that the actual unit exposes iBUS channel frames, then verify its signal pad, output voltage, inversion, UART electrical format, receiver supply, and common ground. Teensy 4.0 GPIO is 3.3 V and is not 5 V tolerant; never connect an unverified signal directly.
+Select a receiver compatible with the Pocket's **2.4 GHz ExpressLRS** system, then confirm its output interface and protocol. ExpressLRS UART receivers commonly use CRSF; this repository currently parses iBUS only, so CRSF parser support and board UART setup remain incomplete if CRSF is selected. The `ReceiverFrame`/`DriverMapper` boundary is protocol-neutral, so another decoder can be added without rewriting channel mapping or motion control. The existing iBUS helper uses 115200 baud, 8N1; do not apply those settings to a different protocol without checking its receiver documentation. Teensy 4.0 GPIO is 3.3 V and is not 5 V tolerant; verify signal voltage, polarity/inversion, UART direction and common ground before wiring.
 
-Configure the receiver UART for **115200 baud, 8 data bits, no parity, 1 stop bit (8N1)**. Pass every received byte to `RumbaFirmware::push_receiver_byte(byte, now_us)`. Call `receiver_io_error()` after UART overrun/framing errors. Call `RumbaFirmware::tick(now_us, &mut robot_port)` continuously, including when no bytes arrive.
+For a U.S. setup, configure both ELRS devices to a matching supported 2.4 GHz domain appropriate to the region (ExpressLRS identifies `Regulatory_Domain_ISM_2400` for the non-EU 2.4 GHz domain). Follow the radio/receiver firmware's supported settings and equipment authorization; do not infer compliance from a sticker or select power/frequency settings outside the device's authorized configuration. See the [ExpressLRS firmware options](https://www.expresslrs.org/quick-start/firmware-options/), [receiver serial protocols](https://www.expresslrs.org/software/serial-protocols/), [RadioMaster Pocket product variants](https://radiomasterrc.com/products/pocket-radio-controller-m2), and [FCC Part 15 operating conditions](https://www.ecfr.gov/current/title-47/chapter-I/subchapter-A/part-15).
+
+Once protocol and receiver are confirmed, configure its UART accordingly. Pass each received byte to the selected protocol decoder and call `receiver_io_error()` after UART overrun/framing errors. Call `RumbaFirmware::tick(now_us, &mut robot_port)` continuously, including when no bytes arrive.
 
 ### RF-loss behavior
 
 Standard iBUS channel frames contain channel values and a checksum, not a universal RF-link-valid bit. A receiver may keep sending valid frames with preset failsafe values or hold-last values after RF loss. A timeout detects missing/stale frames; it cannot detect valid repeated fallback frames.
 
-Configure the receiver so RF loss produces enable OFF and throttle minimum if supported, then bench-test transmitter power-off. Also test receiver power cycling and UART disconnect with motors/ESCs physically disconnected. Do not assume channel value `000` is a universal kill signal.
+Configure the selected receiver so RF loss produces enable OFF and throttle minimum if supported, then bench-test transmitter power-off. Also test receiver power cycling and UART disconnect with motors/ESCs physically disconnected. Do not assume channel value `000` is a universal kill signal or that serial silence is the only receiver failsafe behavior.
 
 ## Sensors
 

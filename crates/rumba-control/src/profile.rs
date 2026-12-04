@@ -10,8 +10,8 @@ use crate::leds::{LedConfig, Rgb};
 
 /// Control task target. 1 kHz matches the robosim H3LIS331DL profile.
 pub const CONTROL_LOOP_HZ: u32 = 1_000;
-/// Standard FlySky iBUS channel UART configuration.
-pub const RECEIVER_BAUD: u32 = 115_200;
+/// Existing iBUS parser's conventional UART baud; not a selected receiver setting.
+pub const IBUS_BAUD: u32 = 115_200;
 /// Standard TFmini-S default UART baud.
 pub const TOF_BAUD: u32 = 115_200;
 /// Conservative default DShot rate pending ESC confirmation.
