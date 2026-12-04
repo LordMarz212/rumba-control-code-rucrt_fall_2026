@@ -7,8 +7,9 @@ in **robosim**; this repository adapts driver intent and board measurements to
 that existing controller. It does not reimplement the motion algorithm.
 
 Start with this page if you are reviewing the repository. For present completion
-state, see [project status](PROJECT_STATUS.md). For team-supplied physical facts,
-see [the hardware request](TEAM_HARDWARE_REQUEST.md).
+state, see [project status](PROJECT_STATUS.md) or the short [sitrep](PROJECT_SITREP.md).
+For the parts list, see [hardware BOM](HARDWARE_BOM.md); for team-supplied
+physical facts, see [the hardware request](TEAM_HARDWARE_REQUEST.md).
 
 ## Read the project in this order
 
@@ -27,7 +28,7 @@ The intended on-robot data path is:
 
 ```text
 Receiver UART bytes
-  -> selected receiver protocol adapter (iBUS parser exists; CRSF not yet implemented)
+  -> selected receiver protocol adapter (iBUS or CRSF; CRSF is provisional profile default)
   -> ReceiverFrame (validated channels + timestamp)
   -> DriverMapper (channel map + failsafe + virtual-front reference)
   -> RobotOperator
@@ -43,6 +44,11 @@ the robot adapter, and stores feedback for the next tick. Missing or invalid
 receiver data requests controlled stopping. Recovery from link loss requires an
 observed enable-OFF channel before a later ON can arm.
 
+`RumbaFirmware::new` retains iBUS as its compatibility default. The Teensy
+profile explicitly uses `new_with_protocol` with the CRSF default from
+`profile.rs`; change that profile only after the actual receiver output is
+confirmed.
+
 Sensor acquisition is a separate board responsibility. The board reads and
 timestamps sensors, converts them to robosim `Input`, and schedules returned
 motor output at the controller's requested application time. The current Teensy
@@ -53,8 +59,9 @@ application does not yet implement this path; see [status](PROJECT_STATUS.md).
 | Path | What it owns | Start reading here |
 |---|---|---|
 | `crates/rumba-control/src/lib.rs` | Public module exports and `no_std` boundary | Crate-level API |
-| `receiver/ibus.rs` | Incremental iBUS frame decoding, checksum, resynchronization | `IbusDecoder::push`; this does not imply iBUS is the selected hardware protocol |
-| `receiver/mod.rs` | Timestamped `ReceiverFrame` representation | Frame fields |
+| `receiver/ibus.rs` | Incremental iBUS frame decoding, checksum, resynchronization | `IbusDecoder::push` |
+| `receiver/crsf.rs` | Incremental CRSF packed-channel decoding, DVB-S2 CRC and conversion to microseconds | `CrsfDecoder::push`; hardware receiver still must be confirmed |
+| `receiver/mod.rs` | Timestamped `ReceiverFrame` plus protocol selector/decoder dispatch | `ReceiverDecoder` |
 | `driver.rs` | Channel config, stick normalization, translation transform, enable state, virtual-front capture, optional LED switches | `DriverMapper::update` |
 | `failsafe.rs` | Channel sanity checks, stale/future/missing frame errors | `validate_frame` |
 | `firmware.rs` | Joins byte parser, mapper, and robot-control port on each tick | `RumbaFirmware::tick` |
@@ -89,49 +96,40 @@ The table distinguishes project/design inputs from confirmed physical installati
 
 | Component | Project/software target | Physical status / next confirmation |
 |---|---|---|
-| Radio | RadioMaster Pocket ELRS (FCC-region version intended); receiver model and output protocol open; iBUS parser exists, CRSF parser does not | Identify an ELRS-compatible receiver and its serial output protocol, electrical levels, wiring, channel mapping, and transmitter-off behavior. FS-RX2A Pro is not confirmed |
+| Radio | RadioMaster Pocket ELRS (FCC-region version intended); CRSF is provisional profile default and iBUS is also supported | Identify actual ELRS receiver, output protocol/electrical levels, wiring, channel map, regulatory-domain config and transmitter-off behavior. FS-RX2A Pro is not confirmed |
 | Main MCU | Teensy 4.0 application target | Confirm board revision and existing wiring. Candidate pins in `pin_plan.rs` are not verified; Teensy GPIO is 3.3 V only |
 | Accelerometers | Two H3LIS331DL; helper targets 1 kHz and ±400 g | Confirm exact boards, bus, addresses/chip-selects, mounting axes, calibration, acquisition cadence and pair skew |
-| ToF sensor | Rumba software helper targets TFmini-S | Exact installed sensor is unknown. Robosim documents TFmini Plus in some places; resolve the product before matching UART settings and parser |
+| ToF sensor | TFmini-S is the user-selected intended part and Rumba parser target | Confirm physical label, UART pins/settings and mount. A TFmini Plus in a robosim simulation/model document is not proof of the physical unit |
 | Motors | Design notes list Propdrive v2 2836 1200 Kv motors | Confirm exact installed motors and wheel/motor mapping |
-| ESCs | DShot600 and reversible/3D mode are software candidates; signed mapping is provisional | Project documents disagree: active robosim model lists Repeat Vortex AM32 Drive 80 A, while other BOM/study notes list Tekko32 F4 45 A. Confirm exact ESC/firmware, protocol, reverse mode, neutral/deadband, brake/coast and signal-loss behavior before motor output |
-| LEDs | SK9822-family renderer; 60 pixels per face is a buffer placeholder | Robosim's active model metadata says APA102 144/m. Confirm the actual family, count, wiring, supply, ground, fuse and physical phase/index calibration |
+| ESCs | User specified Tekko32 2–6S AM32; DShot600 and reversible mapping are software candidates | Confirm count, installation and settings. Listing defaults to single-direction; verify AM32 3D/reversible mode, neutral/deadband, motor map, brake/coast and loss behavior before output |
+| LEDs | User-selected BTF SK9822 1 m strip; 15 pixels/face is a provisional buffer estimate assuming about 4 inches per face at the BOM's 144/m figure | It is not specified whether 4 inches is per face or total; verify actual density/cut count, wiring, supply, ground, fuse, logic levels and physical phase/index calibration |
 | Battery | Active simulation config records two GNB 4S 660 mAh packs in parallel; resistance and SOC behavior are modeled | Verify the actual harness, polarity, cell count and fully charged voltage before connecting or charging |
 | Battery sensing | Divider-scaling helper exists; interlock disabled | Provide resistor values and ADC wiring; calibrate against a meter before using it |
 | Control rate | 1 kHz software target; 3000 RPM controller target | These are design targets, not measured Teensy deadlines or a validated operating envelope |
 
 For receiver RF loss, do not assume channel value zero is a universal stop.
 Protocol framing and RF-link status depend on the selected receiver/output
-protocol. The current iBUS path detects missing/stale/invalid frames; a receiver
-may instead continue sending preset fallback values. The driver requires an
-enable-OFF cycle after detected loss, but the selected receiver's behavior must
-be configured and tested separately. ELRS UART receivers commonly output CRSF;
-the present firmware does not yet parse CRSF.
+protocol. iBUS and CRSF parsers detect complete valid frames and the mapper
+detects missing/stale/invalid data. A receiver may instead continue sending
+preset fallback values. The driver requires an enable-OFF cycle after detected
+loss, but the selected receiver's behavior must be configured and tested
+separately.
 
-### Project-document mismatches to resolve
+### Distinguish robot parts from simulation metadata
 
-Before wiring the output or ordering a replacement, compare the actual hardware
-labels against the documents. Current cross-repository notes name TFmini-S and
-TFmini Plus, Repeat Vortex AM32 80 A and Tekko32 F4 45 A, and SK9822 and APA102
-LEDs. Those pairs are not asserted to be equivalent or interchangeable. The
-software profile is only a working target; update both repositories after the
-team identifies the installed component and its settings.
-
-### Cross-repository sensor naming discrepancy
-
-The Rumba control profile and parser currently use **TFmini-S** as a candidate.
-The robosim repository's hardware/heading documents refer to **TFmini Plus** in
-places and contain a Plus-specific firmware helper. The simulator's range model
-is not proof of which unit is installed. This naming conflict is unresolved:
-check the sensor label, then align parser, UART baud/rate, calibration and docs.
-Do not silently treat the product names as interchangeable.
+The physical parts list and the robosim model may name different components or
+variants. TFmini Plus metadata in robosim does not override the selected
+TFmini-S hardware direction; APA102 metadata does not override the user-selected
+SK9822 strip; and old Repeat/Vortex 80 A ESC BOM rows do not override the newer
+Tekko32 product specified by the user. Keep these records separate until
+physical labels and inventory are confirmed. See [hardware BOM](HARDWARE_BOM.md).
 
 ## Safe interpretation of defaults
 
 - **Intended** means user direction (the Pocket ELRS FCC-region transmitter),
   not proof of the purchased unit, receiver, firmware, or RF configuration.
-- **Implemented** means a protocol helper exists (iBUS today), not evidence that
-  it matches the selected receiver.
+- **Implemented** means a protocol helper exists (iBUS and CRSF), not evidence
+  that it matches the selected receiver.
 - **Documented** means a published device property or protocol setting.
 - **Simulation/design target** means a value used by the model/profile, not a
   measurement of Rumba.

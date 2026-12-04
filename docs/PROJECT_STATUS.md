@@ -1,103 +1,99 @@
 # Project status
 
-Reviewed against this repository's current source on 2026-12-03. This page tracks
-software implementation separately from physical hardware validation.
+Updated 2026-12-04. This page separates software implementation from physical
+integration and testing. See the [sitrep](PROJECT_SITREP.md) for the short
+summary and [hardware BOM](HARDWARE_BOM.md) for the remembered parts list.
 
-## Software in this repository
+## Build validation
 
-| Area | Status | What exists |
+- `cargo check --workspace`: passed on 2026-12-04.
+- `cargo check --workspace --no-default-features --locked`: passed on 2026-12-04.
+- `cargo test --workspace --locked`: passed on 2026-12-04 (64 tests).
+- `cargo build --release -p rumba-teensy4 --features firmware --target thumbv7em-none-eabihf`: passed on 2026-12-04.
+- The Teensy image was not flashed; no physical or bench validation has been
+  performed.
+
+## Software completed in this repository
+
+| Area | Status | Current implementation |
 |---|---|---|
-| iBUS input | Implemented, host-tested | Incremental frame parser, checksum validation, resynchronization and channel frames |
-| Intended radio | Direction recorded | RadioMaster Pocket ELRS FCC-region version intended; exact transmitter firmware and receiver are not verified |
-| Driver controls | Implemented, host-tested | Configurable channel map, stick inversion/dead zone, throttle-to-RPM, spin-enable state, virtual-front capture and optional LED mode bindings |
-| Failsafe | Implemented, host-tested | Missing/stale/future/invalid-frame handling, controlled stop and enable-OFF recovery cycle |
-| Robosim boundary | Implemented against vendored controller | Adapter passes `RobotOperator` and sensor `Input` through the pinned `control-core` |
-| LED rendering | Implemented, host-tested | Virtual-front marker, per-face calibration, SK9822 byte framing and artwork interface |
-| Sensor helpers | Implemented, host-tested | TFmini-S byte parser, H3LIS331DL register/sample helper and voltage-divider scaling |
-| DShot helpers | Implemented, host-tested | Packet and timer-tick waveform helpers, plus provisional reversible signed-throttle conversion |
-| Teensy app | Buildable application shell | RTIC/BSP entry point, RumbaFirmware construction and heartbeat task |
-| CI | Configured | Host tests, `no_std` check, Cortex-M7 target check, and firmware ELF link |
+| Receiver parsing | Implemented | Incremental iBUS and CRSF parsers convert validated channel frames into the same `ReceiverFrame`; Teensy profile selects CRSF provisionally |
+| Driver controls | Implemented | Configurable channel map, normalization/dead zone, throttle-to-RPM, translation, enable state, virtual-front capture, optional LED modes |
+| Failsafe | Implemented | Missing/stale/future/invalid-frame checks, controlled stop, and enable-OFF recovery cycle; actual receiver RF-loss behavior still needs bench confirmation |
+| Robosim adapter | Implemented | Copies operator/sensor input into the vendored `control-core`, returns feedback and schedules outputs through a board interface |
+| LED logic | Implemented | Two-face virtual-front renderer, replaceable artwork interface, SK9822 byte framing |
+| Sensor helpers | Implemented | TFmini-S UART frame parser, H3LIS331DL register/sample helpers, axis transform, battery-divider calculation |
+| ESC formatting | Implemented | DShot packet/compare-tick helpers and configurable signed mapping; no Teensy pin waveform/output driver |
+| Teensy target | Shell only | RTIC/BSP boot heartbeat, candidate pin plan, and portable firmware construction; no runnable robot I/O loop |
+| Project record | Updated | Assumptions, BOM, sitrep, status, code guide and remaining hardware request |
 
-“Implemented” refers to software functions in this repository. It does not certify
-that the physical robot uses the assumed parts or wiring.
+“Implemented” means portable software exists. It does not certify a part, pin,
+signal, calibration, or behavior on the physical robot.
 
-## Not complete yet
+## Placeholders and assumptions
 
-- The Teensy application does not configure receiver/sensor peripherals, acquire
-  real samples, schedule SK9822 or ESC signals, monitor battery voltage, or run
-  the complete 1 kHz control loop.
-- No verified board pin map, DMA/FlexPWM routing, watchdog, or flash-and-boot
-  procedure is present.
-- Physical receiver RF-loss behavior, ESC reverse/neutral/signal-loss settings,
-  sensor timing/calibration, LED power, and battery divider are unverified.
-- No restrained motor bench test or powered robot validation has been recorded.
-- Exact ToF product is unresolved across the project docs: Rumba helper targets
-  TFmini-S while robosim documentation also names TFmini Plus.
-- Receiver model and receiver-to-Teensy serial protocol are unconfirmed. The
-  FS-RX2A Pro is not a committed choice. iBUS parsing exists; common ELRS UART
-  output CRSF is not implemented yet.
-- FCC-region setup remains to be verified on the selected Pocket/receiver
-  firmware. A product-region label alone does not confirm the installed RF
-  domain, power settings, binding, or compliant operating configuration.
-- Cross-repository BOM/model notes also disagree about the ESC family (Repeat
-  Vortex AM32 80 A vs. Tekko32 F4 45 A) and LED family (SK9822 vs. APA102).
-  Confirm installed labels before finalizing the firmware profile.
+- The intended radio is RadioMaster Pocket ELRS in its FCC-region version. The
+  exact receiver is unknown; CRSF is the Teensy software default because it is a
+  common ELRS UART output. iBUS remains supported.
+- Channel order and switch assignments are AETR placeholders. The receiver's
+  channel map and RF-loss configuration have not been observed.
+- Teensy pins, I²C addresses, sensor orientations, DShot timing, LED pixel count,
+  and reversible DShot values are candidate software settings only.
+- The LED buffer uses 15 pixels per face, estimated from about 4 inches at the
+  BOM's 144 LEDs/m figure. It is unclear whether the 4-inch estimate is per
+  face or total; exact SK9822 density and installed cut count are not confirmed.
+- The user specified the Tekko32 2–6S AM32 soldered ESC. The seller lists
+  single-direction default configuration. Quantity and purchase/installation
+  status, firmware/settings, and AM32 reversible/3D mode are unconfirmed.
+- The BOM's 80 A ESC entries are retained as older inventory notes; they do not
+  override the newer Tekko32 direction and do not prove installed hardware.
+- Battery inventory, total costs, and several purchased quantities conflict in
+  the source BOM; see [hardware BOM](HARDWARE_BOM.md).
 
-## Needed from the hardware team
+## Still required for complete Teensy firmware
 
-The outstanding physical facts are itemized with photo/wiring examples in
-[TEAM_HARDWARE_REQUEST.md](TEAM_HARDWARE_REQUEST.md). The main blockers are the
-actual receiver and ESC variants/configuration, sensor labels and wiring,
-Teensy pin reservations, LED count/power, and battery-divider values. If the
-board is not wired, the team only needs to say so; software can propose a pin
-map after electrical constraints are known.
+The firmware is **not yet flash-and-run robot firmware**. Remaining engineering
+work is:
 
-For radio specifically, confirm the exact Pocket ELRS unit/firmware and region,
-receiver model and RF band, receiver serial output protocol (CRSF/iBUS/SBUS or
-other), signal voltage/polarity, UART pins, and actual channel/switch outputs.
-
-## What is safe to use now
-
-- Host builds and tests of portable parsing, mapping, LED rendering, sensor
-  helpers, DShot encoding, and the vendored robosim core.
-- The Teensy target build as a compile/link check.
-- Candidate defaults for simulation and non-powered development.
-
-Do not treat the defaults or target build as permission to arm ESCs. ESC output
-is not integrated in the Teensy shell, and the provisional neutral/reverse mapping
-must not be used until the exact ESC is confirmed and bench-calibrated.
-
-## Suggested next sequence
-
-1. Confirm the ELRS receiver and its output protocol; implement its parser (CRSF
-   if selected) behind the existing `ReceiverFrame` boundary, then verify RF-loss
-   behavior and channel mapping.
-2. Collect the remaining hardware facts in the team request.
-3. Reconcile sensor model names and update the single profile/assumptions pages.
-4. Finalize the pin/peripheral plan against the actual board and wiring.
-5. Implement UART/I²C/SPI/ADC acquisition with acquisition timestamps and error handling.
-6. Implement ESC timer/DMA output, safe disarm/stop policy and watchdog with motors disconnected.
-7. Implement LED board transport only after confirming the installed strip, pixel
-   count, power and wiring.
-8. Bench-check receiver loss, regional RF configuration and every signal waveform.
-9. Calibrate sensors, LED phase and battery divider.
-10. Only then run a restrained, supervised motor test and record results.
+1. Confirm which receiver and exact output/configuration are used; set up and
+   bench-check transmitter/receiver region, channel mapping, RF-loss behavior,
+   signal voltage and wiring.
+2. Confirm actual Teensy wiring or finalize the candidate pin/peripheral plan.
+3. Implement board UART/I²C/SPI/ADC setup, nonblocking sensor acquisition,
+   timestamps, conversions into robosim `Input`, and transport error reporting.
+4. Implement the 1 kHz RTIC control task around `RumbaFirmware::tick` and
+   `RobosimControlPort` using measured sensors.
+5. Implement watchdog and safe boot/fault outputs.
+6. Confirm the number and installation status of the specified Tekko32 ESC,
+   configure AM32 for signed forward/neutral/reverse operation, characterize neutral/deadband, then
+   implement and scope-test the Teensy FlexPWM/DMA output backend. Motor output
+   must remain disabled until that work is complete.
+7. Implement SK9822 SPI/DMA transport, level shifting as required, external
+   power/ground/fusing, exact pixel count and phase calibration.
+8. Measure battery-divider values and ADC behavior before adding a voltage
+   interlock.
+9. Bench-test receiver loss, sensor values, ESC signal/disarm, watchdog and LEDs
+   with motors disconnected; then perform a restrained, supervised robot test
+   and record results.
 
 ## Completion checklist
 
-- [x] Portable control, driver mapping, receiver failsafe, LED rendering, sensor
-  conversion helpers and DShot packet/waveform helpers exist.
-- [x] Teensy 4.0 buildable application shell and candidate centralized pin plan exist.
-- [ ] Confirm Pocket ELRS firmware/region and select the compatible receiver.
-- [ ] Match the receiver output protocol to a parser; current firmware supports
-  iBUS only, with CRSF support pending if the selected receiver needs it.
-- [ ] Implement runnable Teensy hardware I/O: receiver, accelerometers, ToF,
-  battery ADC, ESC waveform, control scheduling, watchdog and safe boot behavior.
-- [ ] Confirm LED family and installation; implement SPI/DMA transmission, power
-  budgeting/protection and physical marker calibration.
-- [ ] Verify RF-domain settings, receiver bind/failsafe, pinout and signal levels
-  with motors disconnected; bench-validate sensors and ESC signals.
-- [ ] Complete supervised restrained motor validation and record results.
+- [x] Portable driver/control mapping and receiver-loss logic.
+- [x] iBUS and CRSF protocol adapters behind a shared receiver-frame interface.
+- [x] Vendored robosim control-core adapter and sensor/LED/DShot helper modules.
+- [x] Teensy 4.0 RTIC/BSP application shell and centralized candidate pin plan.
+- [x] Hardware list and explicit assumptions/unknowns documented.
+- [ ] Confirm receiver identity, RF domain, output protocol/electrical levels,
+  channel setup and RF-loss behavior.
+- [ ] Configure actual Teensy peripherals and implement sensor acquisition,
+  robosim control scheduling, watchdog, safe output handling and motor output.
+- [ ] Confirm/install/configure reversible ESCs and verify both motor directions,
+  neutral, deadband, signal loss and disarm behavior.
+- [ ] Implement powered SK9822 output and verify pixel count, electrical levels,
+  power budget, fusing and virtual-front calibration.
+- [ ] Calibrate sensors and battery ADC, complete no-motor bench validation,
+  then record restrained robot validation.
 
-For code ownership and the exact file path for each area, see
-[PROJECT_GUIDE.md](PROJECT_GUIDE.md).
+See [TEAM_HARDWARE_REQUEST.md](TEAM_HARDWARE_REQUEST.md) for the physical facts
+needed to close these items and [PROJECT_GUIDE.md](PROJECT_GUIDE.md) for code
+ownership and edit locations.

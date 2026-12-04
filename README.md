@@ -15,10 +15,10 @@ This repository is deliberately separate from the existing **robosim** project. 
 RadioMaster Pocket ELRS (FCC-region version intended; exact firmware/configuration not yet verified)
           |
           v
-ELRS-compatible receiver -- exact model and receiver-to-Teensy serial protocol TBD
+ELRS-compatible receiver -- exact model TBD; CRSF is the software default
           |
           v
-receiver protocol adapter -> ReceiverFrame
+iBUS or CRSF adapter -> ReceiverFrame
           |
           v
 DriverMapper -> RobotOperator + failsafe state
@@ -34,7 +34,7 @@ robosim phase estimate + latched virtual front -> LedFaces -> SK9822 frames
 
 ### What lives here
 
-- **Receiver decoding:** incremental iBUS frame parser is implemented. The intended transmitter is RadioMaster Pocket ELRS (FCC-region version); the receiver model and its UART output protocol are unconfirmed. Standard UART ELRS receivers commonly use CRSF, which this repository does not parse yet. Add/select a receiver adapter after the receiver is identified; keep `ReceiverFrame` and driver mapping protocol-independent.
+- **Receiver decoding:** allocation-free iBUS and CRSF parsers are implemented behind one protocol-neutral `ReceiverFrame`. The Teensy profile selects CRSF as a provisional default for the intended RadioMaster Pocket ELRS; the exact receiver and its configured output must still be confirmed.
 - **Firmware loop:** `RumbaFirmware` retains the last valid frame, feeds receiver bytes, requests safe output on UART errors/timeouts, and calls a `RobotControlPort` implementation every control tick.
 - **Driver mapping:** configurable channel assignments, stick inversion, throttle-to-RPM mapping, translation dead zone, and up to four optional LED-mode switch bindings.
 - **Failsafe:** frame timeout, malformed/missing/out-of-range data validation, stop latch, and a required toggle-off cycle after link loss.
@@ -42,7 +42,7 @@ robosim phase estimate + latched virtual front -> LedFaces -> SK9822 frames
 - **LEDs:** phase-to-virtual-front mapping, persistent directional marker layered above optional artwork, independent calibration for both faces, and SK9822 byte framing.
 - **Sensor helpers:** TFmini-S UART parser, bus-agnostic H3LIS331DL initialization/burst-read driver, 1 kHz / ±400 g register and sample conversion, configurable body-axis transforms, and battery-divider ADC scaling.
 - **Actuator helper:** DShot packet encoder/rate definitions, timer-tick waveform generation, and configurable signed-throttle mapping for a confirmed reversible/3D-mode ESC; board-specific timer/DMA scheduling and Drive/Coast/Brake/Disarm policy remain to be implemented.
-- **Build profile:** centralized 1 kHz loop, 115200-baud UARTs, 100 ms receiver timeout, 3000 RPM target, DShot600 candidate, 60 LEDs per face, and candidate Teensy pin plan. See `docs/ASSUMPTIONS.md`.
+- **Build profile:** centralized 1 kHz loop target, CRSF default (420 kbaud; iBUS remains supported), 100 ms receiver timeout, 3000 RPM target, DShot600 candidate, and 15 LEDs per face as a placeholder derived from a rough 4-inch estimate and an unconfirmed nominal 144 LED/m density. Whether 4 inches applies per face or total is unknown. See `docs/ASSUMPTIONS.md`.
 
 ## Default profile and assumptions
 
@@ -72,7 +72,7 @@ The existing robosim controller distinguishes two commands:
 
 Therefore, the physical enable toggle is **not** copied directly into `enable`. Turning it off requests a controlled stop. If the receiver stream times out or the frame is invalid, the layer also requests controlled stopping and requires the driver toggle to be observed OFF before it will accept a later ON. It does not automatically re-arm just because packets return.
 
-Standard iBUS channel frames do not contain a universal, explicit RF-link-valid bit. The parser can detect valid frames and silence; it cannot prove that a receiver is not repeatedly transmitting preset failsafe channel values. Configure the exact receiver's RF-loss failsafe to put the enable channel OFF and throttle at minimum if supported, then test transmitter power-off behavior on the bench. Do not treat this software as a substitute for receiver configuration, ESC signal-loss behavior, watchdogs, or physical safety procedures.
+Neither parser infers RF-link health from channel values. A frame timeout detects missing/stale packets, but a receiver may continue sending fallback channel frames after RF loss. Configure the exact receiver's failsafe to put enable OFF and throttle at minimum if supported, then bench-test transmitter power-off behavior. Do not treat this software as a substitute for receiver configuration, ESC signal-loss behavior, watchdogs, or physical safety procedures.
 
 ## LEDs
 
@@ -95,7 +95,7 @@ The control and Rumba libraries are `no_std` and allocation-free. Tests use the 
 
 ## Current integration boundary
 
-This repository includes a Teensy application shell that builds, but not runnable robot firmware. The intended transmitter is RadioMaster Pocket ELRS (FCC-region version); the receiver model, matching ELRS configuration, receiver output protocol, and channel setup are unknown. iBUS parsing exists, but CRSF parsing and board integration are not complete. The DShot packet helper and sensor parsers are implemented, but the physical ESC variant/configuration, installed sensor variants/wiring, existing Teensy pin map, LED pixel counts/power wiring, Teensy startup/HAL, DMA outputs, and watchdog still need board-level integration and bench verification. The robosim control-core source is vendored and its adapter is implemented; the board-level sensor and actuator drivers are not.
+This repository includes a Teensy application shell that builds, but it is not yet runnable robot firmware. The portable control path, iBUS/CRSF decoders, sensor helpers, LED renderer, DShot encoders, and robosim adapter are implemented. The receiver model/configuration, verified wiring, board-level sensor/actuator drivers, watchdog, actual LED count/power, and ESC reverse configuration remain open. In particular, the linked Tekko32 product listing defaults to single-direction operation; Rumba's controller can request signed motor outputs, so reversible behavior must be configured and bench-verified before ESC output is enabled.
 
 See [hardware integration](docs/HARDWARE_INTEGRATION.md), [driver controls](docs/DRIVER_CONTROLS.md), and the [short list of genuinely required team details](docs/TEAM_HARDWARE_REQUEST.md) for Teensy bring-up.
 
@@ -103,6 +103,8 @@ See [hardware integration](docs/HARDWARE_INTEGRATION.md), [driver controls](docs
 
 - [Project guide](docs/PROJECT_GUIDE.md): where code lives, how data flows, and how to read hardware assumptions.
 - [Project status](docs/PROJECT_STATUS.md): implemented software, unverified hardware, and remaining sequence.
+- [Project sitrep](docs/PROJECT_SITREP.md): concise done / placeholder / unknown / next summary.
+- [Hardware BOM](docs/HARDWARE_BOM.md): parts, listed counts, and unresolved inventory conflicts.
 - [Driver controls](docs/DRIVER_CONTROLS.md): how radio controls map into robot motion and safety behavior.
 - [Assumptions](docs/ASSUMPTIONS.md): centralized defaults, candidate pins, and confidence labels.
 - [Hardware integration](docs/HARDWARE_INTEGRATION.md): available helpers vs. board-specific work.

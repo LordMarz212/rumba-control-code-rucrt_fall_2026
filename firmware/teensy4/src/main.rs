@@ -47,7 +47,10 @@ mod app {
             Shared {},
             Local {
                 heartbeat,
-                _firmware: RumbaFirmware::new(profile::driver_config()),
+                _firmware: RumbaFirmware::new_with_protocol(
+                    profile::driver_config(),
+                    profile::RECEIVER_PROTOCOL,
+                ),
             },
         )
     }

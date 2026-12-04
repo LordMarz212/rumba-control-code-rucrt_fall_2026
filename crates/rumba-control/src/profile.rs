@@ -7,10 +7,18 @@ use crate::actuators::dshot::{DshotRate, ReversibleDshotConfig};
 use crate::driver::{AuxiliaryControlMap, ChannelMap, DriverConfig};
 use crate::failsafe::FailsafeConfig;
 use crate::leds::{LedConfig, Rgb};
+use crate::receiver::ReceiverProtocol;
 
 /// Control task target. 1 kHz matches the robosim H3LIS331DL profile.
 pub const CONTROL_LOOP_HZ: u32 = 1_000;
-/// Existing iBUS parser's conventional UART baud; not a selected receiver setting.
+/// ELRS UART receivers typically use CRSF; verify against the selected RX.
+pub const RECEIVER_PROTOCOL: ReceiverProtocol = ReceiverProtocol::Crsf;
+/// UART baud for the currently selected receiver protocol.
+pub const RECEIVER_BAUD: u32 = match RECEIVER_PROTOCOL {
+    ReceiverProtocol::Ibus => IBUS_BAUD,
+    ReceiverProtocol::Crsf => crate::receiver::crsf::CRSF_BAUD,
+};
+/// iBUS conventional baud; not a selected receiver setting while CRSF is active.
 pub const IBUS_BAUD: u32 = 115_200;
 /// Standard TFmini-S default UART baud.
 pub const TOF_BAUD: u32 = 115_200;
@@ -21,8 +29,13 @@ pub const ESC_DSHOT_RATE: DshotRate = DshotRate::Dshot600;
 pub const DSHOT_TIMER_CLOCK_HZ_CANDIDATE: u32 = 150_000_000;
 /// robosim Rumba target speed.
 pub const MAX_SPIN_RPM: f32 = 3_000.0;
-/// Provisional SK9822 pixel count for each face; change after counting installed LEDs.
-pub const LED_PIXELS_PER_FACE: usize = 60;
+/// Old BOM estimate, not confirmed for the selected SK9822 product.
+pub const LED_STRIP_DENSITY_PER_M_CANDIDATE: usize = 144;
+/// Candidate only: assumes the rough four-inch estimate applies to each face.
+pub const LED_STRIP_LENGTH_MM_PER_FACE_CANDIDATE: usize = 102;
+/// Rounded pixel estimate from candidate density/length; count the real cut strip.
+pub const LED_PIXELS_PER_FACE: usize =
+    (LED_STRIP_DENSITY_PER_M_CANDIDATE * LED_STRIP_LENGTH_MM_PER_FACE_CANDIDATE + 500) / 1_000;
 /// Conservative initial SK9822 global brightness (0..31).
 pub const LED_GLOBAL_BRIGHTNESS: u8 = 8;
 /// Default reversible DShot range for a confirmed AM32 3D-mode ESC.

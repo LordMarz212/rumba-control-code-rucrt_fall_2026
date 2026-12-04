@@ -1,12 +1,11 @@
-//! Allocation-free control-loop integration around the iBUS decoder and mapper.
+//! Allocation-free control-loop integration around the receiver decoder and mapper.
 //!
 //! The board crate supplies the UART bytes and implements `RobotControlPort`
 //! using the existing robosim controller. Board pin setup and motor/LED output
 //! remain outside this portable crate.
 
 use crate::driver::{DriverConfig, DriverMapper, MappedDriverOutput};
-use crate::receiver::ibus::IbusDecoder;
-use crate::receiver::ReceiverFrame;
+use crate::receiver::{ReceiverDecoder, ReceiverFrame, ReceiverProtocol};
 use crate::robot_interface::{RobotFeedback, RobotOperator};
 
 /// Adapter implemented by the Teensy firmware around the existing robot logic.
@@ -32,16 +31,22 @@ pub struct FirmwareTick {
 /// Call `tick` continuously at the controller's loop rate, even when no new
 /// receiver bytes arrive, so stale input always reaches the failsafe path.
 pub struct RumbaFirmware {
-    decoder: IbusDecoder,
+    decoder: ReceiverDecoder,
     latest_frame: Option<ReceiverFrame>,
     mapper: DriverMapper,
     feedback: RobotFeedback,
 }
 
 impl RumbaFirmware {
+    /// Backward-compatible constructor using iBUS. Hardware profiles for an
+    /// ELRS CRSF receiver should call `new_with_protocol` with `Crsf`.
     pub const fn new(config: DriverConfig) -> Self {
+        Self::new_with_protocol(config, ReceiverProtocol::Ibus)
+    }
+
+    pub const fn new_with_protocol(config: DriverConfig, protocol: ReceiverProtocol) -> Self {
         Self {
-            decoder: IbusDecoder::new(),
+            decoder: ReceiverDecoder::new(protocol),
             latest_frame: None,
             mapper: DriverMapper::new(config),
             feedback: RobotFeedback {
@@ -54,7 +59,7 @@ impl RumbaFirmware {
     }
 
     /// Feed one byte from the receiver UART. Returns true only when a complete
-    /// iBUS channel frame passes header and checksum validation.
+    /// A complete selected-protocol channel frame passes validation.
     pub fn push_receiver_byte(&mut self, byte: u8, received_at_us: u64) -> bool {
         if let Some(frame) = self.decoder.push(byte, received_at_us) {
             self.latest_frame = Some(frame);
@@ -67,7 +72,7 @@ impl RumbaFirmware {
     /// Call immediately after a UART overrun, framing error, or receiver reset.
     /// This drops retained input and forces the next tick into failsafe.
     pub fn receiver_io_error(&mut self) {
-        self.decoder = IbusDecoder::new();
+        self.decoder.reset();
         self.latest_frame = None;
     }
 
@@ -132,6 +137,26 @@ mod tests {
         bytes
     }
 
+    fn crsf_frame(enable: bool) -> [u8; 26] {
+        let mut bytes = [0u8; 26];
+        bytes[0] = crate::receiver::crsf::CRSF_FLIGHT_CONTROLLER_ADDRESS;
+        bytes[1] = 24;
+        bytes[2] = crate::receiver::crsf::CRSF_RC_CHANNELS_PACKED;
+        let mut channels = [992u16; 16];
+        channels[2] = 1200;
+        channels[4] = if enable { 1811 } else { 172 };
+        for (channel, value) in channels.iter().copied().enumerate() {
+            for bit in 0..11 {
+                if value & (1 << bit) != 0 {
+                    let absolute_bit = channel * 11 + bit;
+                    bytes[3 + absolute_bit / 8] |= 1 << (absolute_bit % 8);
+                }
+            }
+        }
+        bytes[25] = crate::receiver::crsf::crsf_crc8_dvb_s2(&bytes[2..25]);
+        bytes
+    }
+
     #[test]
     fn receiver_bytes_flow_to_robot_operator() {
         let mut firmware = RumbaFirmware::new(DriverConfig::default());
@@ -175,5 +200,34 @@ mod tests {
         assert_eq!(tick.controls.failsafe, crate::FailsafeState::Active(crate::FailsafeReason::NoFrame));
         assert!(robot.command.unwrap().stop);
         assert!(firmware.latest_frame().is_none());
+    }
+
+    #[test]
+    fn crsf_profile_feeds_the_same_driver_mapper() {
+        let mut firmware = RumbaFirmware::new_with_protocol(
+            DriverConfig::default(),
+            ReceiverProtocol::Crsf,
+        );
+        let mut robot = FakeRobot {
+            feedback: RobotFeedback {
+                state: RobotState::Disarmed,
+                spin_rpm: 0.0,
+                phase_rad: 0.25,
+                spin_valid: true,
+            },
+            ..FakeRobot::default()
+        };
+        for byte in crsf_frame(false) {
+            firmware.push_receiver_byte(byte, 10_000);
+        }
+        firmware.tick(10_001, &mut robot).unwrap();
+        firmware.tick(10_002, &mut robot).unwrap();
+        for byte in crsf_frame(true) {
+            firmware.push_receiver_byte(byte, 10_003);
+        }
+        firmware.tick(10_004, &mut robot).unwrap();
+        let command = robot.command.unwrap();
+        assert!(command.enable);
+        assert_eq!(command.target_rpm, 1890.0);
     }
 }
