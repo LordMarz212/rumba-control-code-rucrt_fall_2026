@@ -2,6 +2,11 @@
 
 Rust control and LED layer for Rutgers Combat Robotics' Rumba meltybrain.
 
+**New to the repository?** Start with the [project guide](docs/PROJECT_GUIDE.md)
+for the code map, runtime data path, hardware confidence labels, and edit points.
+The [project status](docs/PROJECT_STATUS.md) separates software complete from
+hardware integration still outstanding.
+
 This repository is deliberately separate from the existing **robosim** project. It does not reimplement the robot's motion controller. It turns receiver packets into driver intent, applies receiver-loss safety behavior, exposes a narrow command interface for robosim, and renders the SK9822 virtual-front display.
 
 ## Architecture
@@ -93,3 +98,13 @@ The control and Rumba libraries are `no_std` and allocation-free. Tests use the 
 This repository includes a portable control-loop library, not a flashable Teensy firmware image. The receiver target is the FS-RX2A Pro, but the exact board revision/output mode must be checked because RX2A Pro variants are documented inconsistently. The DShot packet helper and sensor parsers are implemented, but the physical ESC variant/configuration, installed sensor variants/wiring, existing Teensy pin map, LED pixel counts/power wiring, Teensy startup/HAL, DMA outputs, and watchdog still need board-level integration and bench verification. The robosim control-core source is vendored and its adapter is implemented; the board-level sensor and actuator drivers are not.
 
 See [hardware integration](docs/HARDWARE_INTEGRATION.md), [driver controls](docs/DRIVER_CONTROLS.md), and the [short list of genuinely required team details](docs/TEAM_HARDWARE_REQUEST.md) for Teensy bring-up.
+
+## Documentation map
+
+- [Project guide](docs/PROJECT_GUIDE.md): where code lives, how data flows, and how to read hardware assumptions.
+- [Project status](docs/PROJECT_STATUS.md): implemented software, unverified hardware, and remaining sequence.
+- [Driver controls](docs/DRIVER_CONTROLS.md): how radio controls map into robot motion and safety behavior.
+- [Assumptions](docs/ASSUMPTIONS.md): centralized defaults, candidate pins, and confidence labels.
+- [Hardware integration](docs/HARDWARE_INTEGRATION.md): available helpers vs. board-specific work.
+- [Team hardware request](docs/TEAM_HARDWARE_REQUEST.md): exact physical facts and photos still needed.
+- [Vendored control core](crates/control-core/README.md): source revision and synchronization boundary.

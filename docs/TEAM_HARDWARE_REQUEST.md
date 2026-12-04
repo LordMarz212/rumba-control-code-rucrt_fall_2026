@@ -16,7 +16,7 @@ Please provide:
 
 ## 2. ESC: exact installed model and wiring
 
-The design/BOM mentions Tekko32 F4 45A AM32, but Holybro sells several different F4 45A / 4-in-1 variants with different wiring and specifications.
+Some BOM/study notes mention Tekko32 F4 45A AM32, while the active robosim model lists Repeat Vortex AM32 Drive 80A. Neither document proves which ESC is installed. Holybro and Repeat sell multiple variants with different wiring and specifications.
 
 Please provide:
 - exact model/revision (photo of the ESC and label, or purchase link);
@@ -49,7 +49,7 @@ If it is **not wired yet**, just say so. We can choose a pin assignment ourselve
 
 ## 5. LED installation and power
 
-The selected product family is BTF-LIGHTING SK9822, 5 V, clock + data. We have the renderer and byte encoder.
+The Rumba control code currently targets BTF-LIGHTING SK9822, 5 V, clock + data; robosim's active robot metadata says APA102. The actual installed family is unconfirmed. We have an SK9822 renderer and byte helper, not a powered board driver.
 
 Please provide:
 - actual number of pixels installed on each face (or the exact product variant and cut length);

@@ -53,7 +53,7 @@ The chip supports SPI and I²C, ±100/±200/±400 g, and up to 1 kHz output data
 
 The portable parser now handles the default standard 9-byte UART data frame and checksum, converting distance from centimetres to metres. The documented default is 115200 baud, 8 data bits, no parity, one stop bit, and 3.3 V LVTTL logic. The sensor itself requires a 5 V supply; do not confuse its power input with its UART signal level.
 
-The latest robosim BOM says TFmini-S, while older source notes mention TFmini Plus. Confirm the label on the installed sensor before wiring. The board driver still needs the actual UART pins, timestamps, and configured output format/baud if changed from defaults.
+The Rumba control profile/parser currently targets TFmini-S, while the robosim firmware adapter and some model notes refer to TFmini Plus. The installed sensor label is not confirmed. Resolve this cross-repository discrepancy before wiring; the board driver also needs the actual UART pins, timestamps, and configured output format/baud if changed from defaults.
 
 ### Battery voltage
 
